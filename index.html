@@ -1,0 +1,2323 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#e8590c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Зубовей — чистим зубки!</title>
+<style>
+  /* ============ БАЗА ============ */
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body {
+    font-family:'Chalkboard SE','Comic Sans MS','Segoe UI',system-ui,sans-serif;
+    background:linear-gradient(180deg,#eaf1ff 0%,#fdf6ec 100%);
+    color:#2b3a67;
+    display:flex; justify-content:center;
+    min-height:100%;
+  }
+  .app { width:100%; max-width:430px; padding:14px 16px 90px; }
+  .hidden { display:none !important; }
+
+  /* ============ ВКЛАДКИ ============ */
+  nav.tabs {
+    position:fixed; bottom:0; left:0; right:0; z-index:40;
+    display:flex; justify-content:center;
+    background:rgba(255,255,255,.94); backdrop-filter:blur(10px);
+    border-top:1px solid #e4e9f7;
+    padding:6px 4px calc(8px + env(safe-area-inset-bottom));
+  }
+  .tab {
+    flex:1; max-width:86px; border:none; background:none; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; gap:2px;
+    font-family:inherit; font-size:10px; color:#9aa6c8; padding:6px 2px; border-radius:14px;
+  }
+  .tab .t-ico { font-size:21px; line-height:1; filter:grayscale(1) opacity(.55); transition:all .2s; }
+  .tab.active { color:#e8590c; font-weight:bold; }
+  .tab.active .t-ico { filter:none; transform:scale(1.12); }
+
+  /* ============ ШАПКА ============ */
+  header { display:flex; align-items:center; gap:12px; padding:4px 4px 12px; }
+  header img.zub { width:56px; height:auto; }
+  header .titles { flex:1; }
+  header h1 { font-size:23px; letter-spacing:.3px; }
+  header .subtitle { font-size:12.5px; opacity:.65; }
+  .icon-btn {
+    width:44px; height:44px; border:none; border-radius:14px;
+    background:#fff; font-size:20px; cursor:pointer;
+    box-shadow:0 4px 12px rgba(91,124,250,.18);
+  }
+
+  .card {
+    background:#fff; border-radius:24px; padding:18px;
+    box-shadow:0 8px 24px rgba(91,124,250,.10);
+    margin-bottom:14px;
+  }
+  .card h2 { font-size:17px; margin-bottom:12px; }
+
+  /* ============ ЭКРАН ЧИСТКИ ============ */
+  .stage { position:relative; width:250px; height:250px; margin:0 auto 4px; }
+  .ring { position:absolute; inset:0; width:100%; height:100%; }
+  #ringFg { transition:stroke-dashoffset .25s linear; }
+  .char-wrap {
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    transform:translateY(-8px);
+    transition:transform .4s ease;
+  }
+  .char-wrap img { width:52%; height:auto; object-fit:contain; }
+  .char-wrap.z0 { transform:translate(-12px,-6px) rotate(-7deg); }
+  .char-wrap.z1 { transform:translate(12px,-6px) rotate(7deg); }
+  .char-wrap.z2 { transform:translate(12px,8px) rotate(5deg); }
+  .char-wrap.z3 { transform:translate(-12px,8px) rotate(-5deg); }
+
+  /* Зубики по секторам вокруг Зубовея */
+  .bubble {
+    position:absolute; width:34px; height:34px; margin:-17px 0 0 -17px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:19px; background:#fff; border-radius:50%;
+    box-shadow:0 3px 10px rgba(91,124,250,.18);
+    opacity:.25; transform:scale(.7);
+    transition:opacity .3s, transform .3s;
+    pointer-events:none;
+  }
+  .bubble.active { opacity:1; transform:scale(1.18); animation:bubbleJiggle .5s ease-in-out infinite; }
+  .bubble.done { opacity:.95; transform:scale(1); background:#d3f4e2; }
+  .bubble.fix { animation:bubbleFix .55s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes bubbleJiggle {
+    0%,100% { rotate:0deg; } 25% { rotate:-10deg; } 75% { rotate:10deg; }
+  }
+  /* Фиксация зоны: пружинистый «щелчок» — зубик встаёт на место */
+  @keyframes bubbleFix {
+    0%   { transform:scale(1.45) rotate(0deg); }
+    40%  { transform:scale(.88) rotate(-9deg); }
+    70%  { transform:scale(1.14) rotate(6deg); }
+    100% { transform:scale(1) rotate(0deg); }
+  }
+  /* На паузе все анимации замирают */
+  .paused .bubble.active, .paused .sparkle { animation-play-state:paused; }
+  .sparkle {
+    position:absolute; font-size:15px; margin:-9px 0 0 -9px; opacity:0;
+    pointer-events:none; animation:sparklePop 1s ease-out infinite;
+  }
+  @keyframes sparklePop {
+    0% { opacity:0; transform:scale(.4) rotate(0); }
+    40% { opacity:1; transform:scale(1.15) rotate(90deg); }
+    100% { opacity:0; transform:scale(.6) rotate(180deg); }
+  }
+
+  .brushing .char-wrap img { animation:wobble .6s ease-in-out infinite; }
+  @keyframes wobble {
+    0%,100% { transform:rotate(-2.5deg) scale(1); }
+    50%     { transform:rotate(2.5deg)  scale(1.03); }
+  }
+
+  .timer { text-align:center; font-size:50px; font-weight:bold; color:#e8590c;
+    font-variant-numeric:tabular-nums; line-height:1.1; }
+  .zone-label { text-align:center; font-size:16.5px; margin:4px 0 12px; min-height:24px; }
+
+  .zones { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
+  .zone-chip {
+    background:#fdf1e7; border-radius:14px; padding:10px 8px; text-align:center;
+    font-size:13.5px; transition:all .25s; opacity:.55;
+  }
+  .zone-chip.active { background:#e8590c; color:#fff; opacity:1; transform:scale(1.04); }
+  .zone-chip.done { background:#d3f4e2; color:#1d7a4c; opacity:1; }
+
+  .controls { display:flex; flex-direction:column; gap:10px; }
+  .big-btn {
+    border:none; border-radius:18px; padding:16px; font-size:19px; font-weight:bold;
+    color:#fff; background:linear-gradient(135deg,#e8590c,#f76707);
+    cursor:pointer; box-shadow:0 8px 18px rgba(232,89,12,.32);
+    font-family:inherit; touch-action:manipulation; user-select:none;
+  }
+  .big-btn:active { transform:scale(.97); }
+  .big-btn.pause { background:linear-gradient(135deg,#ffb84d,#ff8f5b); box-shadow:0 8px 18px rgba(255,150,80,.35); }
+  .ghost-btn {
+    border:none; border-radius:14px; padding:12px; font-size:15px;
+    background:#f6ede4; color:#a07a5c; cursor:pointer; font-family:inherit;
+  }
+  .hint { text-align:center; font-size:12.5px; opacity:.55; margin-top:10px; }
+
+  /* ============ СТАТИСТИКА ============ */
+  .stats-row { display:flex; gap:14px; }
+  .stats-row .card { flex:1; text-align:center; margin-bottom:14px; padding:14px; }
+  .card.exchange { cursor:pointer; transition:transform .15s; }
+  .card.exchange:active { transform:scale(.96); }
+  .card.exchange .ex-hint { font-size:10.5px; opacity:.6; margin-top:2px; }
+  .stat-num { font-size:30px; font-weight:bold; color:#5b7cfa; }
+  .stat-label { font-size:13px; opacity:.65; margin-top:2px; }
+
+  /* ============ КАЛЕНДАРЬ ============ */
+  .calendar { display:grid; grid-template-columns:repeat(7,1fr); gap:8px 4px; }
+  .day-cell {
+    width:100%; aspect-ratio:1; border-radius:12px; background:#f0f4ff;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  }
+  .day.today .day-cell { outline:2.5px solid #5b7cfa; outline-offset:1px; }
+  .dnum { font-size:11px; font-weight:bold; line-height:1; }
+  .dw { font-size:9px; color:#9aa6c8; line-height:1; }
+  .dots { display:flex; gap:3px; height:6px; }
+  .dot { width:6px; height:6px; border-radius:50%; background:#e2e8f8; }
+  .dot.am-on { background:#ff922b; }
+  .dot.pm-on { background:#5b7cfa; }
+  .legend { display:flex; gap:16px; justify-content:center; margin-top:12px; font-size:12px; opacity:.7; }
+  .legend span { display:flex; align-items:center; gap:5px; }
+
+  /* ============ ШКАТУЛКА ============ */
+  .chest-open { text-align:center; font-size:52px; margin:6px 0; }
+  .gems { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .gem { border-radius:18px; padding:12px 6px; text-align:center; background:#f5f7ff;
+    border:2px dashed transparent; transition:all .3s; }
+  .gem .g-ico { font-size:30px; line-height:1; filter:grayscale(1) opacity(.3); }
+  .gem .g-name { font-size:11px; margin-top:6px; color:#9aa6c8; line-height:1.3; }
+  .gem.have { background:linear-gradient(135deg,#fff9e8,#fff3d6); border-color:#ffd43b; }
+  .gem.have .g-ico { filter:none; }
+  .gem.have .g-name { color:#8a6d1a; font-weight:bold; }
+  .gem-progress { text-align:center; font-size:13px; opacity:.7; margin-top:10px; }
+
+  /* ============ КАРТА ============ */
+  .path-line { position:absolute; left:11px; top:12px; bottom:12px; width:3px;
+    background:repeating-linear-gradient(180deg,#cbd5f5 0 10px,transparent 10px 18px);
+    border-radius:2px; }
+  .stations-wrap { position:relative; }
+  .station { display:flex; gap:12px; margin-bottom:16px; position:relative; }
+  .st-ico { width:46px; height:46px; border-radius:50%; flex-shrink:0; z-index:1;
+    display:flex; align-items:center; justify-content:center; font-size:22px;
+    background:#eef2ff; border:2.5px solid #dbe3ff; }
+  .station.done .st-ico { background:#fff3d6; border-color:#ffd43b; }
+  .station.current .st-ico { background:#fff; border-color:#e8590c; animation:pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100%{ box-shadow:0 0 0 0 rgba(232,89,12,.35);} 50%{ box-shadow:0 0 0 10px rgba(232,89,12,0);} }
+  .st-body { flex:1; padding-top:2px; }
+  .st-title { font-size:15px; font-weight:bold; }
+  .station.current .st-title { color:#e8590c; }
+  .st-desc { font-size:13px; opacity:.75; line-height:1.45; margin-top:3px; }
+  .st-gem { font-size:12px; margin-top:6px; color:#8a6d1a; background:#fff9e8;
+    border-radius:8px; padding:3px 8px; display:inline-block; }
+  .station.locked { opacity:.55; }
+
+  /* ============ МЫШКА ============ */
+  .mouse-row { display:flex; align-items:center; gap:14px; }
+  .mouse-emoji { font-size:44px; }
+  .mouse-text { flex:1; font-size:14px; line-height:1.5; opacity:.85; }
+  .teeth-input { display:flex; gap:8px; margin-top:12px; }
+  .teeth-input input { flex:1; border:2px solid #e4e9f7; border-radius:14px; padding:12px;
+    font-size:15px; font-family:inherit; color:#2b3a67; outline:none; min-width:0; }
+  .teeth-input input:focus { border-color:#5b7cfa; }
+  .add-btn { border:none; border-radius:14px; padding:12px 16px; font-size:15px; font-weight:bold;
+    color:#fff; background:linear-gradient(135deg,#5b7cfa,#8a5bfa); cursor:pointer;
+    font-family:inherit; white-space:nowrap; }
+  .teeth-list { display:flex; flex-direction:column; gap:8px; margin-top:12px; }
+  .tooth-item { display:flex; align-items:center; gap:10px; background:#f5f7ff;
+    border-radius:14px; padding:10px 12px; font-size:14px; }
+  .tooth-item .t-date { font-size:11px; opacity:.6; margin-left:auto; white-space:nowrap; }
+  .tooth-item .t-del { border:none; background:none; font-size:15px; cursor:pointer; padding:2px 4px; }
+
+  /* ============ КАРИЕС ============ */
+  .karies-fight { text-align:center; }
+  .karies-stage {
+    position:relative; height:300px; margin:8px 0 4px;
+    display:flex; align-items:flex-end; justify-content:center;
+    overflow:hidden; border-radius:18px;
+    background:linear-gradient(180deg,#eaf1ff 0%,#fdf6ec 100%);
+  }
+  .karies-stage img.full { height:270px; width:auto; pointer-events:none; }
+  .karies-stage img.full.hit { animation:hit .3s; }
+  @keyframes hit { 0%{transform:scale(1) rotate(0);} 40%{transform:scale(.94) rotate(-4deg);} 100%{transform:scale(1) rotate(0);} }
+  /* Голова Кариеса, выскакивающая сбоку при ударе */
+  .karies-pop {
+    position:absolute; bottom:10px; width:92px; z-index:3;
+    display:flex; align-items:flex-end; gap:6px;
+    animation:popIn .35s cubic-bezier(.2,1.4,.4,1);
+    pointer-events:none;
+  }
+  .karies-pop.left { left:6px; }
+  .karies-pop.right { right:6px; flex-direction:row-reverse; }
+  /* Голову справа зеркалим отдельным элементом, чтобы не переворачивать текст */
+  .karies-pop.right img { transform:scaleX(-1); }
+  .karies-pop img { width:72px; height:auto; filter:drop-shadow(0 4px 8px rgba(43,58,103,.35)); }
+  .karies-pop .pop-says {
+    font-size:10.5px; line-height:1.3; background:#fff; color:#2b3a67;
+    border-radius:10px; padding:5px 7px; max-width:110px;
+    box-shadow:0 3px 10px rgba(43,58,103,.18); text-align:left;
+  }
+  .karies-pop.right .pop-says { text-align:right; }
+  @keyframes popIn {
+    0% { opacity:0; transform:translateY(18px) scale(.6); }
+    100% { opacity:1; transform:translateY(0) scale(1); }
+  }
+  .karies-pop.right { animation:popInRight .35s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes popInRight {
+    0% { opacity:0; transform:translateY(18px) scale(.6); }
+    100% { opacity:1; transform:translateY(0) scale(1); }
+  }
+  .karies-pop.fade { opacity:0; transition:opacity .4s; }
+  .karies-hp-bar { height:16px; background:#f1f3f9; border-radius:8px; overflow:hidden; margin:10px 0 6px; }
+  .karies-hp { height:100%; background:linear-gradient(90deg,#ff6b6b,#ffa94d); border-radius:8px; transition:width .3s; }
+  .karies-caption { font-size:13px; opacity:.7; margin-bottom:12px; min-height:20px; }
+  .tap-zone { border:none; border-radius:18px; padding:16px; width:100%; font-size:18px; font-weight:bold;
+    color:#fff; background:linear-gradient(135deg,#5b7cfa,#8a5bfa); cursor:pointer; font-family:inherit; }
+  .karies-note { font-size:12.5px; opacity:.6; margin-top:10px; line-height:1.5; }
+
+  /* ============ СКАЗКИ ============ */
+  .chapters-list { display:flex; flex-direction:column; gap:8px; }
+  .chapter-btn {
+    display:flex; align-items:center; gap:12px; width:100%; text-align:left;
+    background:#f5f7ff; border:none; border-radius:16px; padding:13px 14px;
+    font-family:inherit; font-size:14.5px; color:#2b3a67; cursor:pointer;
+  }
+  .chapter-btn:active { background:#eef2ff; }
+  .chapter-btn .ch-num {
+    width:34px; height:34px; border-radius:50%; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    background:linear-gradient(135deg,#5b7cfa,#8a5bfa); color:#fff;
+    font-size:13px; font-weight:bold;
+  }
+  .chapter-btn .ch-title { flex:1; line-height:1.35; }
+  .chapter-btn .ch-go { font-size:16px; opacity:.4; }
+  .reader-top { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .back-btn { border:none; background:#f1f4fb; border-radius:12px; padding:9px 14px;
+    font-family:inherit; font-size:14px; color:#5b7cfa; cursor:pointer; font-weight:bold; }
+  .reader-title { font-size:17px; font-weight:bold; flex:1; }
+  .reader-body { font-size:15.5px; line-height:1.75; }
+  .reader-body p { margin-bottom:14px; }
+  .reader-body .dialog { color:#1c4ed8; }
+  .reader-nav { display:flex; gap:10px; margin-top:6px; }
+  .reader-nav button {
+    flex:1; border:none; border-radius:14px; padding:13px; font-family:inherit;
+    font-size:14.5px; font-weight:bold; cursor:pointer;
+  }
+  .rn-prev { background:#f1f4fb; color:#5b7cfa; }
+  .rn-next { background:linear-gradient(135deg,#e8590c,#f76707); color:#fff; }
+  .read-progress { height:6px; background:#f1f3f9; border-radius:3px; overflow:hidden; margin:0 0 14px; }
+  .read-progress div { height:100%; background:#5b7cfa; border-radius:3px; transition:width .3s; }
+  .tale-note { font-size:12.5px; opacity:.6; line-height:1.55; margin-top:4px; }
+
+  footer { text-align:center; margin-top:4px; }
+  footer .install-tip { font-size:12px; opacity:.55; line-height:1.5; margin-bottom:12px; }
+  #resetBtn { border:none; background:none; color:#b0b8d4; font-size:12.5px; text-decoration:underline; cursor:pointer; font-family:inherit; }
+
+  /* ============ ШКАТУЛКА: картинки ============ */
+  .chest-open img { width:130px; height:auto; }
+  .chest-open img.full { animation:chestDance .7s cubic-bezier(.34,1.56,.64,1); }
+  @keyframes chestDance {
+    0% { transform:scale(.4) rotate(-8deg); }
+    60% { transform:scale(1.15) rotate(4deg); }
+    100% { transform:scale(1) rotate(0); }
+  }
+  .gem .g-img { width:52px; height:52px; object-fit:contain; filter:grayscale(1) opacity(.3); transition:filter .3s; }
+  .gem.have .g-img { filter:none; }
+  .st-gem-img { width:16px; height:16px; object-fit:contain; vertical-align:-3px; margin-right:2px; }
+  .star-ico { width:14px; height:14px; object-fit:contain; vertical-align:-2px; }
+
+  /* ============ КАБИНЕТ ЗУБОВЕЯ (гардероб) ============ */
+  /* ============ КАБИНЕТ: Зубовей по центру, крупно ============ */
+  .avatar-box {
+    display:flex; flex-direction:column; align-items:center; gap:10px;
+    background:#f5f7ff; border-radius:20px; padding:16px 12px; text-align:center;
+  }
+  .avatar-box img.av {
+    width:210px; height:auto; image-rendering:auto; flex-shrink:0;
+    filter:drop-shadow(0 6px 12px rgba(91,124,250,.3));
+  }
+  .avatar-box .av-body { flex:1; font-size:13.5px; line-height:1.5; }
+  .avatar-box .av-body b { color:#e8590c; }
+  .avatar-box .av-wear { margin-top:2px; opacity:.75; font-size:12px; }
+  /* Купленные образы в кабинете */
+  .own-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:10px; }
+  .own-cell {
+    background:#f5f7ff; border-radius:14px; min-height:86px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:3px; padding:7px 4px; cursor:pointer; font-family:inherit;
+  }
+  .own-cell img { max-width:50px; max-height:56px; object-fit:contain; }
+  .own-cell .own-label { font-size:10px; color:#7a86ad; text-align:center; line-height:1.2; }
+  .own-cell.worn { background:linear-gradient(135deg,#fff9e8,#fff3d6); outline:2px solid #ffd43b; }
+  .own-cell.worn .own-label { color:#8a6d1a; font-weight:bold; }
+  .brave-badge {
+    display:inline-flex; align-items:center; gap:6px; background:#fff7e0;
+    border:1.5px solid #ffd43b; border-radius:12px; padding:6px 12px;
+    font-size:14px; font-weight:bold; color:#8a6d1a;
+  }
+  /* Зубовей в шапке = кнопка кабинета */
+  header img.zub { cursor:pointer; transition:transform .2s; }
+  header img.zub:active { transform:scale(.92); }
+
+  /* ============ КАБИНЕТ ЗУБОВЕЯ: инвентарь ============ */
+  .inv-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:10px; }
+  .inv-cell {
+    background:#f5f7ff; border:2px dashed transparent; border-radius:16px;
+    min-height:104px; display:flex; flex-direction:column; align-items:center;
+    justify-content:center; gap:4px; padding:8px 4px; cursor:pointer;
+    font-family:inherit; transition:transform .15s;
+  }
+  .inv-cell:active { transform:scale(.95); }
+  .inv-cell.active { background:linear-gradient(135deg,#fff9e8,#fff3d6); border-color:#ffd43b; }
+  .inv-cell .inv-ico { font-size:22px; opacity:.85; }
+  .inv-cell img { max-width:56px; max-height:64px; object-fit:contain; }
+  .inv-cell .duo { display:flex; flex-direction:column; align-items:center; gap:0; }
+  .inv-cell .duo img.si-top { max-width:44px; max-height:38px; margin-bottom:-6px; position:relative; z-index:2; }
+  .inv-cell .duo img.si-pants { max-height:30px; max-width:48px; position:relative; z-index:1; }
+  .inv-cell .inv-label { font-size:10.5px; color:#7a86ad; text-align:center; line-height:1.25; }
+  .inv-cell.active .inv-label { color:#8a6d1a; font-weight:bold; }
+  .inv-cell.empty .inv-label { opacity:.55; }
+
+  /* ============ ПРЕДПРОСМОТР ШМОТКИ ============ */
+  .pv-body { display:flex; flex-direction:column; align-items:center; text-align:center; margin-bottom:14px; }
+  .pv-body .pv-img {
+    width:210px; height:260px; background:#f5f7ff; border-radius:20px;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0;
+    margin-bottom:10px;
+  }
+  .pv-body .pv-img img { max-width:190px; max-height:244px; object-fit:contain; }
+  .pv-body .pv-img img.composed { max-width:170px; }
+  .pv-body .pv-img { position:relative; }
+  .pv-body .pv-img img.secret { filter:grayscale(1) brightness(1.6) contrast(.3) opacity(.5); }
+  .pv-body .pv-img::after {
+    content:'?'; position:absolute; left:0; right:0; top:0; bottom:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:64px; font-weight:bold; color:#b0b8d4; z-index:3;
+    text-shadow:0 2px 0 #fff, 0 0 18px #fff;
+    pointer-events:none;
+  }
+  .pv-body .pv-img.noq::after { content:none; }
+  .pv-info { flex:1; font-size:13.5px; line-height:1.5; }
+  .pv-info .pv-price { margin-top:6px; font-weight:bold; color:#8a6d1a; }
+  .pv-btns { display:flex; gap:10px; }
+  .pv-btns .si-btn {
+    flex:1; border:none; border-radius:14px; padding:13px 8px; width:auto;
+    font-family:inherit; font-size:14.5px; font-weight:bold; cursor:pointer;
+    transition:transform .12s;
+    touch-action:manipulation; user-select:none;
+  }
+  .pv-btns .si-btn:active { transform:scale(.96); }
+  /* Купить — главная оранжевая, Надеть — бежевая ghost, как во всём приложении */
+  .pv-btns .si-btn.buy { background:linear-gradient(135deg,#e8590c,#f76707); color:#fff;
+    box-shadow:0 6px 14px rgba(232,89,12,.25); }
+  .pv-btns .si-btn.wear { background:#f6ede4; color:#a07a5c;
+    box-shadow:0 4px 10px rgba(160,122,92,.18); }
+  .pv-btns .si-btn .si-price { display:block; font-size:12.5px; margin-top:1px; }
+  .si-btn.disabled { background:#f1f3f9 !important; color:#b0b8d4 !important; cursor:default;
+    box-shadow:none !important; }
+
+  /* ============ МАГАЗИН ============ */
+  .shop-wallet { display:flex; justify-content:center; margin-bottom:12px; }
+  .shop-tabs { display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
+  .shop-tab {
+    flex:1; min-width:80px; border:none; border-radius:12px; padding:9px 6px;
+    background:#f1f4fb; color:#7a86ad; font-family:inherit; font-size:12.5px;
+    cursor:pointer; white-space:nowrap;
+  }
+  .shop-tab.active { background:linear-gradient(135deg,#e8590c,#f76707); color:#fff; font-weight:bold; }
+  .shop-items { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+  .shop-item {
+    background:#f5f7ff; border-radius:14px; padding:7px 5px; text-align:center;
+    display:flex; flex-direction:column; align-items:center; gap:4px;
+    cursor:pointer; /* карточка кликабельна: предпросмотр */
+  }
+  .shop-item.worn { background:linear-gradient(135deg,#fff9e8,#fff3d6); outline:2px solid #ffd43b; }
+  .shop-item .si-img { height:64px; display:flex; align-items:center; justify-content:center; }
+  .shop-item .si-img img { image-rendering:auto; max-width:52px; max-height:58px; }
+  /* Одежда в карточке: топ поверх штанов, как заправленный */
+  .shop-item .si-img .duo { display:flex; flex-direction:column; align-items:center; gap:0; }
+  .shop-item .si-img .duo img.si-top {
+    position:relative; z-index:2; max-width:46px; max-height:40px; margin-bottom:-8px;
+  }
+  .shop-item .si-img .duo img.si-pants {
+    position:relative; z-index:1; max-height:32px; max-width:50px;
+  }
+  .shop-item .si-name { font-size:10.5px; line-height:1.25; min-height:26px; }
+  .shop-item .si-btn {
+    border:none; border-radius:12px; padding:8px 4px; width:100%;
+    font-family:inherit; font-size:11px; font-weight:bold; cursor:pointer;
+    box-shadow:0 6px 14px rgba(232,89,12,.25);
+    transition:transform .12s, box-shadow .12s;
+    touch-action:manipulation; user-select:none;
+  }
+  .shop-item .si-btn:active { transform:scale(.96); }
+  /* Купить — как главные кнопки приложения (оранжевый градиент) */
+  .si-btn.buy { background:linear-gradient(135deg,#e8590c,#f76707); color:#fff; }
+  .si-btn .si-price { display:block; font-size:12.5px; margin-top:1px; }
+  /* Надеть — как вторичные кнопки (бежевый ghost) */
+  .si-btn.wear { background:#f6ede4; color:#a07a5c; box-shadow:0 4px 10px rgba(160,122,92,.18); }
+  .si-btn.worn-b { background:#ffe9b3; color:#8a6d1a; cursor:default; box-shadow:0 3px 8px rgba(138,109,26,.18); }
+  .si-btn.poor { background:#f1f3f9; color:#b0b8d4; box-shadow:none; }
+  /* Скрытая шмотка: серые силуэты и «?» поверх */
+  .shop-item.secret .si-img img { filter:grayscale(1) brightness(1.55) contrast(.35) opacity(.55); }
+  .shop-item.secret { position:relative; }
+  .shop-item.secret .si-img::after {
+    content:'?'; position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    font-size:34px; font-weight:bold; color:#b0b8d4; z-index:3;
+    text-shadow:0 1px 0 #fff, 0 0 12px #fff;
+  }
+  .shop-item.secret .si-name { color:#b0b8d4; }
+
+  /* ============ ИГРА «НОСКИ» ============ */
+  .sock-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; max-width:330px; margin:0 auto; }
+  .sock-cell { aspect-ratio:1; border-radius:14px; background:#f5f7ff; border:none; padding:0;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    font-size:30px; line-height:1; font-family:inherit; transition:transform .12s; }
+  .sock-cell:active { transform:scale(.93); }
+  .sock-cell.open { background:#fff3d6; }
+  .sock-cell.done { background:#d3f4e2; opacity:.75; cursor:default; }
+  .sock-cell.gone { visibility:hidden; }
+  .sock-cell .sock-ico { pointer-events:none; }
+
+  /* ============ КНИГИ ============ */
+  .book-btn { display:flex; align-items:center; gap:12px; width:100%; text-align:left;
+    background:#f5f7ff; border:none; border-radius:16px; padding:14px;
+    font-family:inherit; color:#2b3a67; cursor:pointer; }
+  .book-btn:active { background:#eef2ff; }
+  .book-btn .b-ico { font-size:26px; }
+  .book-btn .b-body { flex:1; display:flex; flex-direction:column; gap:3px; font-size:14.5px; }
+  .book-btn .b-body small { font-size:11.5px; opacity:.6; }
+
+  /* ============ ИГРА «ТРИ В РЯД» ============ */
+  .m-stats { display:flex; justify-content:space-around; font-size:14.5px;
+    margin-bottom:12px; background:#f5f7ff; border-radius:14px; padding:10px; }
+  .m-grid { display:grid; grid-template-columns:repeat(6,1fr); gap:6px; max-width:330px; margin:0 auto; }
+  .m-cell { aspect-ratio:1; border-radius:12px; background:#f5f7ff;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; transition:background .15s; }
+  .m-cell:active { background:#eef2ff; }
+  .m-cell img { width:82%; height:82%; object-fit:contain; pointer-events:none; }
+  .m-cell.sel { outline:3px solid #e8590c; background:#fff3d6; }
+  .m-cell.drop img { animation:dropIn .3s ease-out; }
+  @keyframes dropIn { from { transform:translateY(-16px) scale(.5); opacity:.3; } }
+  .m-cell.pop { background:#ffe3c4; }
+  .m-cell.pop img { transform:scale(0); transition:transform .24s ease-in; }
+  .m-cell.shake { animation:mShake .3s; }
+  @keyframes mShake { 0%,100%{transform:translateX(0);} 25%{transform:translateX(-4px);} 75%{transform:translateX(4px);} }
+
+  /* ============ МОДАЛКА ============ */
+  .modal { position:fixed; inset:0; background:rgba(43,58,103,.45); backdrop-filter:blur(3px);
+    display:flex; align-items:center; justify-content:center; z-index:50; padding:24px; }
+  .modal-card { background:#fff; border-radius:28px; padding:28px 24px; text-align:center;
+    width:100%; max-width:320px; animation:pop .35s cubic-bezier(.2,1.4,.4,1); }
+  @keyframes pop { from { transform:scale(.6); opacity:0; } to { transform:scale(1); opacity:1; } }
+  .modal-emoji { font-size:56px; margin-bottom:8px; }
+  .modal-emoji img { width:110px; height:110px; object-fit:contain; }
+  .modal-card h2 { margin-bottom:8px; }
+  .modal-card p { font-size:14.5px; opacity:.8; margin-bottom:16px; line-height:1.5; }
+
+  .confetti { position:fixed; top:-20px; width:10px; height:14px; border-radius:3px; z-index:60;
+    animation:fall linear forwards; pointer-events:none; }
+  @keyframes fall { to { transform:translateY(110vh) rotate(720deg); } }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <img class="zub" id="headerZub" src="zubovey-web.png" alt="Зубовей" title="Кабинет Зубовея">
+    <div class="titles">
+      <h1>Зубовей</h1>
+      <p class="subtitle">Домовёнок — хранитель улыбок</p>
+    </div>
+    <span class="brave-badge" id="headerBrave" title="Храбрики"><img class="star-ico" src="star.png" alt=""><b id="braveNumHeader">0</b></span>
+    <button id="soundBtn" class="icon-btn" type="button">🔊</button>
+  </header>
+
+  <!-- ================= ЧИСТКА ================= -->
+  <main id="screen-brush">
+    <section class="card">
+      <div class="stage" id="stage">
+        <svg class="ring" viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="92" fill="none" stroke="#f3e8de" stroke-width="12"/>
+          <circle id="ringFg" cx="100" cy="100" r="92" fill="none" stroke="#e8590c" stroke-width="12"
+                  stroke-linecap="round" stroke-dasharray="578" stroke-dashoffset="578"
+                  transform="rotate(-90 100 100)"/>
+        </svg>
+        <div id="bubbles"></div>
+        <div class="char-wrap" id="charWrap">
+          <img id="brushAvatar" src="zubovey-web.png" alt="Зубовей чистит зубки" draggable="false">
+        </div>
+      </div>
+
+      <div class="timer" id="timerText">2:00</div>
+      <div class="zone-label" id="zoneLabel">Нажми «Начать чистку»! 🪥</div>
+
+      <div class="zones" id="zones">
+        <div class="zone-chip" id="z0">↖️ Верх слева</div>
+        <div class="zone-chip" id="z1">↗️ Верх справа</div>
+        <div class="zone-chip" id="z2">↘️ Низ справа</div>
+        <div class="zone-chip" id="z3">↙️ Низ слева</div>
+      </div>
+
+      <div class="controls">
+        <button id="startBtn" class="big-btn" type="button">🪥 Начать чистку</button>
+        <button id="pauseBtn" class="big-btn pause hidden" type="button">⏸ Пауза</button>
+        <button id="resumeBtn" class="big-btn hidden" type="button">▶️ Продолжить</button>
+        <button id="stopBtn" class="ghost-btn hidden" type="button">Закончить раньше</button>
+      </div>
+      <p class="hint">2 минуты под мелодию — сколько советует Зубовей 🙂</p>
+    </section>
+
+    <div class="stats-row" id="cabinetStats">
+      <div class="card exchange" id="starsExchange" title="Обменять звёздочки на храбрики">
+        <div class="stat-num"><img class="star-ico" src="star.png" alt=""> <span id="starsNum2">0</span></div>
+        <div class="stat-label">звёздочек</div>
+        <div class="ex-hint">нажми: 1★ = 50 👑</div>
+      </div>
+      <div class="card">
+        <div class="stat-num" id="streakNum2">0</div>
+        <div class="stat-label">🔥 дней подряд</div>
+      </div>
+    </div>
+
+    <section class="card">
+      <h2>🚪 Кабинет Зубовея</h2>
+      <div class="avatar-box">
+        <img class="av" id="avatarImg" src="zubovey-web.png" alt="Зубовей">
+        <div class="av-body">
+          <div id="avatarHello"><b>Привет!</b> Я Зубовей 🙂</div>
+          <div class="av-wear" id="avatarWear"></div>
+        </div>
+      </div>
+      <div class="inv-grid" id="invGrid"></div>
+      <div class="own-grid" id="ownGrid"></div>
+      <p class="karies-note" style="margin-top:10px;">
+        Нажми на ячейку или образ — покажу шмотку с кнопками «Надеть»/«Купить».
+        Новое — в магазине храбриками 👑 (вкладка «Кариес»).
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Мои чистки — 2 недели</h2>
+      <div class="calendar" id="calendar"></div>
+      <div class="legend">
+        <span><i class="dot am-on"></i> утро</span>
+        <span><i class="dot pm-on"></i> вечер</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= ШКАТУЛКА ================= -->
+  <main id="screen-chest" class="hidden">
+    <section class="card">
+      <h2>🧰 Шкатулка храбрости</h2>
+      <div class="chest-open" id="chestImg"><img src="chest.png" alt="Шкатулка храбрости"></div>
+      <p style="font-size:13.5px; opacity:.75; line-height:1.5; margin-bottom:14px;">
+        За каждое смелое дело Зубовей дарит волшебный уральский самоцвет.
+        Собери все шесть — и ты будешь готов ко всему на приёме у стоматолога!
+      </p>
+      <div class="gems" id="gems"></div>
+      <div class="gem-progress" id="gemProgress"></div>
+    </section>
+
+    <section class="card">
+      <h2>🗺️ Карта Зубовея</h2>
+      <div class="stations-wrap">
+        <div class="path-line"></div>
+        <div id="stations" style="position:relative;"></div>
+      </div>
+      <button id="heroBtn" class="big-btn" type="button" style="width:100%; margin-top:4px;">⚔️ Я иду в кабинет!</button>
+      <p class="hint" id="heroHint">Нажми после смелого шага — Зубовей вручит следующий самоцвет. Родители могут помочь!</p>
+    </section>
+
+    <section class="card">
+      <h2>🗣️ Язык Зубовея</h2>
+      <div class="tips-list" style="display:flex; flex-direction:column; gap:10px;">
+        <div style="display:flex; gap:10px; font-size:13.5px; line-height:1.5;"><span style="font-size:20px;">🏎️</span><span>Кресло стоматолога — это <b style="color:#e8590c;">болид Формулы-1</b>, а ты — капитан.</span></div>
+        <div style="display:flex; gap:10px; font-size:13.5px; line-height:1.5;"><span style="font-size:20px;">☀️</span><span>Яркий фонарик светит, <b style="color:#e8590c;">как летнее солнышко</b>, — жмурься и улыбайся.</span></div>
+        <div style="display:flex; gap:10px; font-size:13.5px; line-height:1.5;"><span style="font-size:20px;">❄️</span><span>Прохладная водичка — это <b style="color:#e8590c;">снежные мурашки</b>: «холодно-весело»!</span></div>
+        <div style="display:flex; gap:10px; font-size:13.5px; line-height:1.5;"><span style="font-size:20px;">💋</span><span>Слюноотсос — <b style="color:#e8590c;">поцелуйчик от пылесоса</b>: «Чмок!» — и щекотно.</span></div>
+        <div style="display:flex; gap:10px; font-size:13.5px; line-height:1.5;"><span style="font-size:20px;">🏍️</span><span>Жужжащая щётка — <b style="color:#e8590c;">муха-гонщица</b>: «Врууум!» — полирует зубки.</span></div>
+        <div style="display:flex; gap:10px; font-size:13.5px; line-height:1.5;"><span style="font-size:20px;">✋</span><span>Подними руку — врач остановится. <b style="color:#e8590c;">Ты — капитан своего рта!</b></span></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= ИГРЫ ================= -->
+  <main id="screen-tales" class="hidden">
+    <section class="card">
+      <h2>💎 Три в ряд</h2>
+      <div class="m-stats">
+        <span>Очки: <b id="mScore">0</b></span>
+        <span>Ходы: <b id="mMoves">20</b></span>
+        <span>Рекорд: <b id="mBest">0</b></span>
+      </div>
+      <div class="m-grid" id="mGrid"></div>
+      <p class="karies-note" style="margin-top:12px;">
+        Меняй местами соседние камушки и собирай 3 в ряд!
+        За очки — <b>храбрики</b> 👑, а ими платят за удары по Кариесу и покупку шмоток.
+      </p>
+      <button class="ghost-btn" id="mNewGame" type="button" style="width:100%; margin-top:10px;">🔄 Новая игра</button>
+    </section>
+
+    <section class="card">
+      <h2>🧦 Найди одинаковые носки</h2>
+      <div class="m-stats">
+        <span>Пары: <b id="sockPairs">0</b>/<b id="sockPairsMax">8</b></span>
+        <span>Ошибки: <b id="sockMiss">0</b>/<b id="sockMissMax">10</b></span>
+        <span>Рекорд: <b id="sockBest">0</b></span>
+      </div>
+      <div class="sock-grid" id="sockGrid"></div>
+      <p class="karies-note" style="margin-top:12px;">
+        Мышка Зубка рассыпала носки! Найди одинаковые пары, пока не кончились попытки.
+        Пара — <b>+2 храбрика</b> 👑, победа — ещё <b>+5</b>!
+      </p>
+      <button class="ghost-btn" id="sockNewGame" type="button" style="width:100%; margin-top:10px;">🔄 Новая игра</button>
+    </section>
+  </main>
+
+  <!-- ================= МЫШКА ================= -->
+  <main id="screen-mouse" class="hidden">
+    <section class="card">
+      <h2>🐭 Мышка Зубка</h2>
+      <div class="mouse-row">
+        <span class="mouse-emoji">🐭</span>
+        <p class="mouse-text">
+          «На тебе, мышка, зуб <b>репной</b>, а мне дай <b>костяной</b>!» —
+          так договаривались с мышкой наши прабабушки и прадедушки.
+          Зубка забирает выпавший зубик и приносит подарок.
+          Запиши свои зубики — Зубка следит, чтобы ничего не потерялось!
+        </p>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Мои зубики</h2>
+      <div class="teeth-input">
+        <input id="toothName" type="text" maxlength="40" placeholder="Например: нижняя левая">
+        <button id="toothAdd" class="add-btn" type="button">➕</button>
+      </div>
+      <div class="teeth-list" id="teethList"></div>
+      <p class="hint" id="teethHint"></p>
+    </section>
+  </main>
+
+  <!-- ================= КАРИЕС ================= -->
+  <main id="screen-karies" class="hidden">
+    <section class="card karies-fight">
+      <h2>Дедушка Кариес</h2>
+      <p class="karies-caption" id="kariesCaption">Вредный сосед пришёл грызть зубки! Бей его щёткой!</p>
+      <div class="karies-stage" id="kariesStage">
+        <img id="kariesFull" class="full" src="ded-full-1.png" alt="Дедушка Кариес">
+      </div>
+      <div class="karies-hp-bar"><div class="karies-hp" id="kariesHp" style="width:100%"></div></div>
+      <div style="font-size:12.5px; opacity:.6; margin-bottom:12px;" id="kariesHpText">Храбрость Кариеса: 10/10</div>
+      <button id="kariesTap" class="tap-zone" type="button">🪥 Чистить! (+1 храбрик)</button>
+      <p class="karies-note">
+        Каждый удар — <b>+1 храбрик 👑</b> на счёт героя. Победи деда — <b>+10 храбриков</b>!
+        Играй в игры во вкладке «Игры» — там тоже дают храбрики!
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>👑 Магазин храбрости</h2>
+      <div class="shop-wallet">
+        <span class="brave-badge"><img class="star-ico" src="star.png" alt=""> Храбрики: <span id="braveNum">0</span></span>
+      </div>
+      <div class="shop-tabs">
+        <button class="shop-tab active" data-cat="outfits" type="button">👔 Одежда</button>
+        <button class="shop-tab" data-cat="brushes" type="button">🪥 Щётки</button>
+        <button class="shop-tab" data-cat="acc" type="button">✨ Аксессуары</button>
+      </div>
+      <div class="shop-items" id="shopItems"></div>
+      <p class="karies-note">Купленное надевается на Зубовея — открой вкладку «Чистка» и посмотри!</p>
+    </section>
+  </main>
+
+  <footer>
+    <p class="install-tip">Герои созданы по исследовательской работе «От истории Зубной феи
+      к новым анимационным персонажам» • Программа «Шаг в будущее»</p>
+    <button id="resetBtn" type="button">Сбросить прогресс</button>
+  </footer>
+</div>
+
+<!-- ================= ТАБЫ ================= -->
+<nav class="tabs">
+  <button class="tab active" data-screen="screen-brush" type="button"><span class="t-ico">🪥</span>Чистка</button>
+  <button class="tab" data-screen="screen-chest" type="button"><span class="t-ico">🧰</span>Шкатулка</button>
+  <button class="tab" data-screen="screen-tales" type="button"><span class="t-ico">🎮</span>Игры</button>
+  <button class="tab" data-screen="screen-mouse" type="button"><span class="t-ico">🐭</span>Зубка</button>
+  <button class="tab" data-screen="screen-karies" type="button"><span class="t-ico">👴</span>Кариес</button>
+</nav>
+
+<!-- ================= МОДАЛКА ================= -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-emoji" id="mEmoji">🎉</div>
+    <div class="modal-emoji hidden" id="mImgWrap"><img id="mImg" src="" alt=""></div>
+    <h2 id="mTitle"></h2>
+    <p id="mText"></p>
+    <button id="mBtn" class="big-btn" type="button">Ура!</button>
+  </div>
+</div>
+
+<!-- ================= ПРЕДПРОСМОТР ШМОТКИ ================= -->
+<div id="pvModal" class="modal hidden">
+  <div class="modal-card">
+    <h2 id="pvTitle">Шмотка</h2>
+    <div class="pv-body">
+      <div class="pv-img"><img id="pvImg" src="" alt=""></div>
+      <div class="pv-info" id="pvInfo"></div>
+    </div>
+    <div class="pv-btns">
+      <button id="pvWear" class="si-btn wear" type="button">Надеть</button>
+      <button id="pvBuy" class="si-btn buy" type="button">Купить</button>
+    </div>
+    <button id="pvClose" class="ghost-btn" type="button" style="width:100%; margin-top:10px;">Закрыть</button>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* =====================================================
+   Зубовей — приложение по книге «Зубовей и Шкатулка
+   храбрости». Данные хранятся локально (localStorage).
+   ===================================================== */
+
+var STORAGE_KEY = 'zubovey-v3';
+var TOTAL = 120, ZONE = 30;
+var ZONE_NAMES = ['Верх слева', 'Верх справа', 'Низ справа', 'Низ слева'];
+
+var GEMS = [
+  { id:'malachit', name:'Зелёный Малахит',  ico:'💚', img:'gem-malachit.png', reason:'за знакомство с креслом-гонкой' },
+  { id:'yantar',   name:'Солнечный Янтарь', ico:'🧡', img:'gem-yantar.png',   reason:'за знакомство с тёплым фонариком' },
+  { id:'topaz',    name:'Голубой Топаз',    ico:'💙', img:'gem-topaz.png',    reason:'за снежные мурашки' },
+  { id:'agat',     name:'Серебряный Агат',  ico:'🤍', img:'gem-agat.png',     reason:'за то, что ты храбрее кота Васьки' },
+  { id:'rodunit',  name:'Розовый Родонит',  ico:'🩷', img:'gem-rodunit.png',  reason:'за смелый поцелуйчик от пылесоса' },
+  { id:'citrin',   name:'Жёлтый Цитрин',    ico:'💛', img:'gem-citrin.png',   reason:'за знакомство с мухой-гонщицей' },
+];
+/* Глава книги -> самоцвет; btn — текст кнопки для следующего шага */
+var STATIONS = [
+  { ico:'🏎️', title:'Кресло Формулы-1',      desc:'Спинка опускается — это старт гонки, а не страшный наклон.', gem:'malachit', chapter:5,
+    btn:'⚔️ Я иду в кабинет!' },
+  { ico:'☀️', title:'Тёплый фонарик',         desc:'Светит прямо в ротик, как летнее солнышко. Жмурься и улыбайся!', gem:'yantar', chapter:6,
+    btn:'☀️ Я готов открыть ротик тёплому солнышку!' },
+  { ico:'❄️', title:'Снежные мурашки',        desc:'Прохладная водичка — как снежки с папой: «холодно-весело»!', gem:'topaz', chapter:7,
+    btn:'❄️ Я попробую снежные мурашки!' },
+  { ico:'💋', title:'Поцелуйчик от пылесоса', desc:'Слюноотсос «чмокает» в щёчку и собирает водичку.', gem:'rodunit', chapter:9,
+    btn:'💋 Я подружусь с поцелуйчиком!' },
+  { ico:'🏍️', title:'Муха-гонщица',           desc:'Жужжит, как мотор гоночной машины, и полирует зубки.', gem:'citrin', chapter:10,
+    btn:'🏍️ Я послушаю муху-гонщицу!' },
+  { ico:'✋', title:'Волшебный сигнал',       desc:'Подними руку — врач остановится. Ты — капитан!', gem:'agat', chapter:11,
+    btn:'✋ Я запомню волшебный сигнал!' },
+];
+
+/* ---------- Состояние ---------- */
+function defaults() {
+  return { stars:0, sound:true, brushings:{}, gems:[], teeth:[], kariesBeaten:0, readChapters:[], m3best:0,
+           brave:0, owned:[], wear:{ outfit:0, brush:0, acc:0 } };
+}
+function load() {
+  try {
+    var raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return defaults();
+    var st = Object.assign(defaults(), JSON.parse(raw));
+    /* Миграция старого каталога (id 1..40) на новый (11..15, 51..60, 71..76) */
+    function mapOld(v, pairs) {
+      if (!v) return 0;
+      if (pairs[v]) return pairs[v];
+      return (v >= 51 && v <= 76) ? v : 0;
+    }
+    var OUT_MAP = {1:11,2:11,3:11,4:11,5:11,6:12,7:13,8:13,9:11,10:11,11:14,12:15,13:11,14:13,15:12,16:12};
+    var BR_MAP  = {17:58,18:54,19:52,20:55,21:60,22:57,23:51,24:59,25:53,26:56};
+    var AC_MAP  = {35:71,36:72,37:73,38:74,39:75,40:76};
+    if (!st.__mig) {
+      st.wear = st.wear || {};
+      st.wear.outfit = mapOld(st.wear.outfit, OUT_MAP);
+      st.wear.brush  = mapOld(st.wear.brush,  BR_MAP);
+      st.wear.shoes  = 0; delete st.wear.shoes;
+      st.wear.acc    = mapOld(st.wear.acc,    AC_MAP);
+      st.owned = (st.owned || []).map(function(id) {
+        if (id >= 1 && id <= 16)  return OUT_MAP[id] || 11;
+        if (id >= 17 && id <= 26) return BR_MAP[id] || 51;
+        if (id >= 27 && id <= 34) return 0;   /* тапки убраны */
+        if (id >= 35 && id <= 40) return AC_MAP[id] || 71;
+        return 0;
+      }).filter(function(id){ return id; });
+      /* убрать дубли */
+      st.owned = st.owned.filter(function(id, i){ return st.owned.indexOf(id) === i; });
+      st.__mig = 2;
+    }
+    return st;
+  } catch (e) { return defaults(); }
+}
+function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+var state = load();
+
+function $(id) { return document.getElementById(id); }
+
+var timerText, zoneLabel, charWrap, ringFg, startBtn, pauseBtn, resumeBtn, stopBtn, soundBtn, modal;
+
+/* ---------- Дата-помощники ---------- */
+function keyOf(d) {
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function slotNow() { return new Date().getHours() < 15 ? 'am' : 'pm'; }
+
+/* =====================================================
+   ЗВУК: сигналы + мелодия чистки (генерируется кодом)
+   ===================================================== */
+var ac = null;
+function audioInit() {
+  if (!ac) {
+    try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+  }
+  if (ac && ac.state === 'suspended') { ac.resume(); }
+}
+function tone(freq, start, dur, type, vol) {
+  if (!state.sound || !ac) return;
+  var t0 = ac.currentTime + (start || 0);
+  var o = ac.createOscillator(), g = ac.createGain();
+  o.type = type || 'sine'; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.linearRampToValueAtTime(vol || 0.16, t0 + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(ac.destination);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+var zoneBeep = function() { tone(700,0,.12,'triangle'); tone(950,.14,.12,'triangle'); };
+/* Щелчок фиксации зубиков зоны: низкий «клик» + довольное «поп» */
+var fixTune = function() { tone(320,0,.07,'square',.1); tone(880,.09,.16,'sine',.2); };
+var winTune  = function() { [523,659,784,1047].forEach(function(f,i){ tone(f,i*.13,.22,'sine',.2); }); };
+var gemTune  = function() { [659,784,988,1319].forEach(function(f,i){ tone(f,i*.09,.18,'triangle',.2); }); };
+var hitTune  = function() { tone(180,0,.08,'square',.12); };
+var sadTune  = function() { tone(420,0,.2,'sine'); tone(300,.22,.3,'sine'); };
+var vibrate = function(ms) { if (navigator.vibrate) navigator.vibrate(ms); };
+
+/* Мелодия чистки: спокойный вальс, 2 минуты, генерируется кодом. */
+/* Задорная детская мелодия в духе мультиков-считалок (как у Мимизявра):
+   быстрый прыгучий размер 6/8, мажор, простая запоминающаяся фраза. */
+var MELODY_BPM = 132; // быстрые счётные доли
+/* Такт 6/8: 6 восьмых на такт. [нота, восьмые] */
+var MELODY = [
+  /* A: прыг-скок по ступеням (C-мажор) */
+  ['C5',1],['C5',1],['E5',1], ['G5',2],['E5',1],
+  ['A4',1],['C5',1],['E5',1], ['G5',2],['E5',1],
+  ['F4',1],['A4',1],['C5',1], ['E5',2],['C5',1],
+  ['G4',1],['B4',1],['D5',1], ['C5',3],[null,0],
+  /* B: весёлое эхо с повторами-«пружинками» */
+  ['E5',1],['E5',1],['D5',1], ['C5',2],['G4',1],
+  ['E5',1],['E5',1],['D5',1], ['C5',2],['A4',1],
+  ['D5',1],['D5',1],['F5',1], ['E5',2],['C5',1],
+  ['B4',1],['C5',1],['D5',1], ['C5',3],[null,0]
+];
+/* Качающий бас «раз-два-три, раз-два-три» */
+var BASS = [
+  ['C3',2],['G3',1],['C3',1],['G3',2],
+  ['A2',2],['E3',1],['A2',1],['E3',2],
+  ['F2',2],['C3',1],['F2',1],['C3',2],
+  ['G2',2],['G3',1],['G2',1],['G3',2],
+  ['C3',2],['G3',1],['C3',1],['G3',2],
+  ['A2',2],['E3',1],['A2',1],['E3',2],
+  ['F2',2],['C3',1],['F2',1],['C3',2],
+  ['G2',2],['B2',1],['G2',1],['C3',2]
+];
+var FREQ = { F2:87.31, G2:98.00, A2:110.00, B2:123.47, C3:130.81, E3:164.81, G3:196.00,
+             G4:392.00, A4:440.00, B4:493.88, C5:523.25, D5:587.33, E5:659.26, F5:698.46, G5:783.99 };
+var melodyTimers = [];
+function stopMelody() {
+  melodyTimers.forEach(function(t){ clearTimeout(t); });
+  melodyTimers = [];
+}
+function scheduleMelodyCycle(offsetSec) {
+  var beat = 60 / MELODY_BPM; // четверть; восьмая = beat/2
+  var t = 0;
+  MELODY.forEach(function(n) {
+    if (n[0]) {
+      (function(freq, start, dur) {
+        melodyTimers.push(setTimeout(function(){ tone(FREQ[freq], 0, Math.max(.06, dur*beat/2*0.92), 'triangle', .15); }, start*1000));
+      })(n[0], offsetSec + t, n[1]);
+    }
+    t += n[1] * beat / 2;
+  });
+  t = 0;
+  BASS.forEach(function(n) {
+    (function(freq, start, dur) {
+      melodyTimers.push(setTimeout(function(){ tone(FREQ[freq], 0, Math.max(.06, dur*beat/2*0.9), 'sine', .09); }, start*1000));
+    })(n[0], offsetSec + t, n[1]);
+    t += n[1] * beat / 2;
+  });
+  return t * 1000;
+}
+function startMelody() {
+  stopMelody();
+  if (!state.sound) return;
+  var beat = 60 / MELODY_BPM;
+  var cycleSec = 0;
+  BASS.forEach(function(n){ cycleSec += n[1] * beat / 2; });
+  var cycles = Math.ceil(TOTAL / cycleSec);
+  for (var i = 0; i < cycles; i++) {
+    scheduleMelodyCycle(i * cycleSec);
+  }
+}
+
+/* =====================================================
+   АНИМАЦИЯ ЧИСТКИ: зубики по секторам вокруг Зубовея
+   ===================================================== */
+var STAGE_SIZE = 250, CX = 125, CY = 125, R = 107;
+var BUBBLE_POS = [];
+(function(){
+  for (var i = 0; i < 12; i++) {
+    var sector = Math.floor(i / 3);
+    var idx = i % 3;
+    var base = [200, 290, 20, 110][sector];
+    var ang = (base + (idx + 0.5) * 22) * Math.PI / 180;
+    BUBBLE_POS.push({ x: CX + R*Math.cos(ang), y: CY + R*Math.sin(ang), sector: sector });
+  }
+})();
+function buildBubbles() {
+  var box = $('bubbles'); if (!box) return;
+  box.innerHTML = '';
+  BUBBLE_POS.forEach(function(p, i) {
+    var b = document.createElement('div');
+    b.className = 'bubble';
+    b.id = 'bub' + i;
+    b.style.left = p.x + 'px';
+    b.style.top = p.y + 'px';
+    b.textContent = '🦷';
+    box.appendChild(b);
+    if (i % 3 === 1) {
+      var s = document.createElement('div');
+      s.className = 'sparkle';
+      s.id = 'spk' + p.sector;
+      s.style.left = (p.x - 4) + 'px';
+      s.style.top = (p.y - 26) + 'px';
+      s.textContent = '✨';
+      box.appendChild(s);
+    }
+  });
+}
+function setBubbleState(sector, stateName) {
+  BUBBLE_POS.forEach(function(p, i) {
+    if (p.sector !== sector) return;
+    var el = $('bub' + i);
+    if (el) el.className = 'bubble' + (stateName ? ' ' + stateName : '');
+  });
+  var s = $('spk' + sector);
+  if (s) s.style.opacity = stateName === 'active' ? '' : '0';
+}
+
+/* ---------- Таймер ---------- */
+var interval = null, startedAt = 0, elapsed = 0, running = false, zoneIdx = -1, wakeLock = null;
+
+function fmt(s) { return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
+function updateRing() {
+  var C = 578;
+  ringFg.style.strokeDashoffset = String(C * (1 - Math.min(1, elapsed / TOTAL)));
+}
+function setZone(idx) {
+  zoneIdx = idx;
+  charWrap.className = 'char-wrap z' + idx;
+  for (var i = 0; i < 4; i++) {
+    $('z'+i).className = 'zone-chip' + (i<idx?' done':i===idx?' active':'');
+    setBubbleState(i, i < idx ? 'done' : i === idx ? 'active' : '');
+  }
+  zoneLabel.textContent = 'Чистим: ' + ZONE_NAMES[idx] + ' ' + ['↖️','↗️','↘️','↙️'][idx];
+}
+function keepAwake() {
+  if ('wakeLock' in navigator && navigator.wakeLock.request) {
+    navigator.wakeLock.request('screen').then(function(wl){ wakeLock = wl; }).catch(function(){});
+  }
+}
+function releaseAwake() { try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {} }
+
+function tick() {
+  elapsed = Math.floor((Date.now() - startedAt) / 1000);
+  var zi = Math.min(3, Math.floor(elapsed / ZONE));
+  if (zi !== zoneIdx) {
+    /* Зона завершилась: фиксируем её зубики (пружинка + звук),
+       затем включаем следующую зону */
+    fixZoneBubbles(zoneIdx);
+    setZone(zi);
+    zoneBeep();
+    vibrate(120);
+  }
+  updateRing();
+  timerText.textContent = fmt(Math.max(0, TOTAL - elapsed));
+  if (elapsed >= TOTAL) finish();
+}
+/* Фиксация: зубики завершённой зоны пружинисто «защёлкиваются» в зелёный */
+function fixZoneBubbles(sector) {
+  if (sector < 0 || sector > 3) return;
+  fixTune();
+  BUBBLE_POS.forEach(function(p, i) {
+    if (p.sector !== sector) return;
+    var el = $('bub' + i);
+    if (!el) return;
+    el.classList.remove('active');
+    el.classList.add('fix');
+    /* после пружинки — постоянное зелёное состояние */
+    setTimeout(function() {
+      el.classList.remove('fix');
+      el.classList.add('done');
+    }, 560);
+  });
+  var s = $('spk' + sector);
+  if (s) s.style.opacity = '0';
+}
+
+function startBrushing() {
+  if (running) return;
+  audioInit();
+  keepAwake();
+  elapsed = 0; zoneIdx = -1; running = true; startedAt = Date.now();
+  setZone(0); updateRing();
+  document.body.classList.add('brushing');
+  startBtn.classList.add('hidden'); pauseBtn.classList.remove('hidden'); stopBtn.classList.remove('hidden');
+  startMelody();
+  interval = setInterval(tick, 200);
+  tick();
+}
+function pauseBrushing() {
+  running = false; clearInterval(interval); stopMelody();
+  pauseBtn.classList.add('hidden'); resumeBtn.classList.remove('hidden');
+  zoneLabel.textContent = 'Пауза… Зубовей ждёт 🙂';
+  document.body.classList.remove('brushing');
+  document.body.classList.add('paused'); /* анимации зубиков замирают */
+}
+function resumeBrushing() {
+  running = true; startedAt = Date.now() - elapsed*1000;
+  resumeBtn.classList.add('hidden'); pauseBtn.classList.remove('hidden');
+  document.body.classList.add('brushing');
+  document.body.classList.remove('paused');
+  startMelody();
+  interval = setInterval(tick, 200);
+}
+function stopBrushing() {
+  if (!confirm('Закончить раньше? Дедушка Кариес так рад… 🧙‍♂️')) return;
+  clearInterval(interval); stopMelody(); running = false; resetBrushUI(); sadTune();
+  showModal('🥺', 'Зубовей грустит…', 'Ты остановился на ' + fmt(Math.max(0, TOTAL - elapsed)) +
+    '. Звёздочка не заработана, но в следующий раз всё получится!');
+}
+function resetBrushUI() {
+  document.body.classList.remove('brushing');
+  document.body.classList.remove('paused');
+  charWrap.className = 'char-wrap';
+  startBtn.classList.remove('hidden'); pauseBtn.classList.add('hidden');
+  resumeBtn.classList.add('hidden'); stopBtn.classList.add('hidden');
+  timerText.textContent = '2:00';
+  zoneLabel.textContent = 'Нажми «Начать чистку»! 🪥';
+  updateRing();
+  for (var i = 0; i < 4; i++) { $('z'+i).className = 'zone-chip'; setBubbleState(i, ''); }
+  releaseAwake();
+}
+function finish() {
+  /* Фиксируем последнюю зону, если tick() ещё не успел, затем праздник */
+  var fixedNow = false;
+  if (zoneIdx >= 0 && zoneIdx <= 3) {
+    var anyActive = BUBBLE_POS.some(function(p, i) {
+      var el = $('bub' + i);
+      return el && el.classList.contains('active');
+    });
+    if (anyActive) { fixZoneBubbles(zoneIdx); fixedNow = true; }
+  }
+  clearInterval(interval); stopMelody(); running = false;
+  /* Даём пружинке фиксации доиграть (~0.6с) и только потом сбрасываем UI */
+  var doCelebrate = function() {
+    resetBrushUI();
+    state.stars += 2;
+    state.brave += 2; /* храбрики за чистку */
+    var k = keyOf(new Date());
+    if (!state.brushings[k]) state.brushings[k] = {};
+    state.brushings[k][slotNow()] = true;
+    save(); renderStats(); renderCalendar();
+    winTune(); vibrate([150,80,150,80,300]); confetti();
+    /* Если обе чистки дня сделаны — Зубовей «класс» полной картинкой */
+    var b = state.brushings[k];
+    if (b.am && b.pm) {
+      showModalImg('zubovey-class.png', 'Зубовей говорит: класс! 👍',
+        'Утро и вечер — обе чистки сделаны! Ты настоящий хранитель улыбки. ' +
+        'Всего: ' + state.stars + ' ⭐. Серия: ' + calcStreak() + ' ' + pluralDays(calcStreak()) + ' 🔥');
+    } else {
+      showModal('🎉', 'Молодец, зубки блестят!',
+        '+2 ⭐! Всего: ' + state.stars + ' ⭐. Серия: ' + calcStreak() + ' ' + pluralDays(calcStreak()) + ' 🔥');
+    }
+  };
+  if (fixedNow) setTimeout(doCelebrate, 620);
+  else doCelebrate();
+}
+
+/* ---------- Статистика ---------- */
+function calcStreak() {
+  function has(k) { var b = state.brushings[k]; return !!(b && (b.am || b.pm)); }
+  var d = new Date();
+  if (!has(keyOf(d))) d.setDate(d.getDate() - 1);
+  var n = 0;
+  while (has(keyOf(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function pluralDays(n) {
+  var a = n % 10, b = n % 100;
+  if (b >= 11 && b <= 14) return 'дней';
+  if (a === 1) return 'день';
+  if (a >= 2 && a <= 4) return 'дня';
+  return 'дней';
+}
+function renderStats() {
+  $('starsNum2').textContent = state.stars;
+  $('streakNum2').textContent = calcStreak();
+}
+/* Обмен звёздочек на храбрики: 1★ = 50👑 */
+function exchangeStars() {
+  if (state.stars < 1) {
+    showModal('⭐', 'Звёздочек пока нет', 'Чисти зубки 2 минуты — за каждую чистку даётся звёздочка. 1★ = 50 храбриков 👑!');
+    return;
+  }
+  var n = state.stars;
+  state.brave += n * 50;
+  state.stars = 0;
+  save();
+  renderStats(); renderShop(); renderInv();
+  confetti(); gemTune(); vibrate(60);
+  showModal('👑', 'Обмен удачный!',
+    n + ' ★ → ' + (n * 50) + ' храбриков 👑! Теперь у Зубовея ' + state.brave + ' храбриков.');
+}
+var WEEK = ['вс','пн','вт','ср','чт','пт','сб'];
+function renderCalendar() {
+  var box = $('calendar'); box.innerHTML = '';
+  var today = new Date(), days = [];
+  for (var i = 13; i >= 0; i--) {
+    var d = new Date(today); d.setDate(d.getDate() - i); days.push(d);
+  }
+  days.forEach(function(d) {
+    var k = keyOf(d), b = state.brushings[k] || {};
+    var cell = document.createElement('div');
+    cell.className = 'day' + (k === keyOf(today) ? ' today' : '');
+    cell.innerHTML = '<div class="day-cell">' +
+      '<span class="dnum">' + d.getDate() + '</span>' +
+      '<span class="dw">' + WEEK[d.getDay()] + '</span>' +
+      '<span class="dots"><i class="dot' + (b.am?' am-on':'') + '"></i>' +
+      '<i class="dot' + (b.pm?' pm-on':'') + '"></i></span></div>';
+    box.appendChild(cell);
+  });
+}
+
+/* ---------- Шкатулка ---------- */
+function hasGem(id) { return state.gems.indexOf(id) !== -1; }
+function giveGem(id) {
+  var wasNew = !hasGem(id);
+  if (wasNew) { state.gems.push(id); save(); }
+  renderChest();
+  var g = GEMS.find(function(x){ return x.id === id; });
+  if (wasNew) {
+    gemTune(); confetti(); vibrate([80,60,80]);
+    if (state.gems.length === GEMS.length) {
+      /* Шкатулка собрана полностью — показываем полную шкатулку картинкой */
+      showModalImg('chest-full.png', '🏆 Шкатулка собрана!',
+        'Все шесть самоцветов у тебя! Зубовей танцует от радости — ты готов к приёму как настоящий капитан!');
+    } else {
+      showModalImg(g.img, 'Самоцвет: ' + g.name + '!', 'Зубовей дарит его тебе — ' + g.reason + '. В шкатулке: ' + state.gems.length + '/6 💎');
+    }
+  } else {
+    showModalImg(g.img, g.name, 'Этот самоцвет уже в твоей шкатулке 🙂');
+  }
+}
+function renderChest() {
+  var box = $('gems'); if (!box) return;
+  box.innerHTML = '';
+  GEMS.forEach(function(g) {
+    var d = document.createElement('div');
+    d.className = 'gem' + (hasGem(g.id) ? ' have' : '');
+    d.innerHTML = '<img class="g-img" src="' + g.img + '" alt="' + g.name + '">' +
+      '<div class="g-name">' + g.name + '</div>';
+    box.appendChild(d);
+  });
+  $('gemProgress').textContent = 'Собрано: ' + state.gems.length + ' из 6 💎';
+  /* Картинка шкатулки: закрытая -> полная, когда все камни собраны */
+  var ci = $('chestImg');
+  if (ci) {
+    var full = state.gems.length === GEMS.length;
+    var cur = ci.querySelector('img');
+    var wantSrc = full ? 'chest-full.png' : 'chest.png';
+    if (cur && cur.getAttribute('src') !== wantSrc) {
+      cur.src = wantSrc;
+      if (full) { cur.classList.add('full'); ci.classList.add('full'); }
+    }
+  }
+  renderStations();
+  updateHeroButton();
+}
+function renderStations() {
+  var box = $('stations'); if (!box) return;
+  box.innerHTML = '';
+  var currentSet = false;
+  STATIONS.forEach(function(st) {
+    var done = hasGem(st.gem);
+    var el = document.createElement('div');
+    var cls = 'station';
+    if (done) cls += ' done';
+    else if (!currentSet) { cls += ' current'; currentSet = true; }
+    else cls += ' locked';
+    el.className = cls;
+    el.innerHTML = '<div class="st-ico">' + st.ico + '</div>' +
+      '<div class="st-body"><div class="st-title">' + st.title + '</div>' +
+      '<div class="st-desc">' + st.desc + '</div>' +
+      (done ? '<div class="st-gem"><img class="st-gem-img" src="' +
+        GEMS.find(function(g){return g.id===st.gem;}).img + '" alt=""> ' +
+        GEMS.find(function(g){return g.id===st.gem;}).name + '</div>' : '') +
+      '</div>';
+    box.appendChild(el);
+  });
+}
+
+/* ---------- ХРАБРИКИ, МАГАЗИН И ГАРДЕРОБ ---------- */
+/* Каталог:
+   — Одежда (комплекты «топ + штаны»): id 11..25, картинок полный образ full + top + pants
+   — Щётки: id 51..60 (десять HD-щёток из архива)
+   — Аксессуары: id 71..76 (пиксель-арт)
+   Тапки спрятаны (id 31..34 не показываются). */
+var SHOP = {
+  outfits: { title:'Одежда', items:[
+    { id:11, name:'Лесной хранитель',      price:0,  full:'shop2/outfit5-full.png',  top:'shop2/outfit5-top.png',  pants:'shop2/outfit5-pants.png' },
+    { id:12, name:'Праздничный',           price:60, full:'shop2/outfit6-full.png',  top:'shop2/outfit6-top.png',  pants:'shop2/outfit6-pants.png' },
+    { id:13, name:'Весенний цветок',       price:70, full:'shop2/outfit7-full.png',  top:'shop2/outfit7-top.png',  pants:'shop2/outfit7-pants.png' },
+    { id:14, name:'Зубной мастер',         price:80, full:'shop2/outfit8-full.png',  top:'shop2/outfit8-top.png',  pants:'shop2/outfit8-pants.png' },
+    { id:15, name:'Маленький волшебник',   price:90, full:'shop2/outfit9-full.png',  top:'shop2/outfit9-top.png',  pants:'shop2/outfit9-pants.png' }
+  ]},
+  brushes: { title:'Щётки', items:[
+    { id:51, name:'Ягодная',        price:0,  img:'shop2/brush-berry.png' },
+    { id:52, name:'Звёздная',       price:12, img:'shop2/brush-star.png' },
+    { id:53, name:'Золотая награда',price:50, img:'shop2/brush-gold.png' },
+    { id:54, name:'Лесная',         price:8,  img:'shop2/brush-forest.png' },
+    { id:55, name:'Мятная',         price:16, img:'shop2/brush-mint.png' },
+    { id:56, name:'Народная',       price:40, img:'shop2/brush-narod.png' },
+    { id:57, name:'Облачко',        price:24, img:'shop2/brush-cloud.png' },
+    { id:58, name:'Радужная',       price:35, img:'shop2/brush-rainbow.png' },
+    { id:59, name:'Снежинка',       price:32, img:'shop2/brush-snow.png' },
+    { id:60, name:'Солнечная',      price:20, img:'shop2/brush-sun.png' }
+  ]},
+  acc: { title:'Аксессуары', items:[
+    { id:71, name:'Бусы из зубиков',      price:20, img:'shop2/acc-beads.png' },
+    { id:72, name:'Звёздный колокольчик', price:25, img:'shop/acc-36.png' },
+    { id:73, name:'Мешочек чистюли',      price:30, img:'shop/acc-37.png' },
+    { id:74, name:'Корона улыбки',        price:80, img:'shop/acc-38.png' },
+    { id:75, name:'Шарфик свежести',      price:15, img:'shop/acc-39.png' },
+    { id:76, name:'Значок героя',         price:45, img:'shop/acc-40.png' }
+  ]}
+};
+var SHOP_CATS = ['outfits','brushes','acc'];
+/* Все предметы плоским списком + индекс по id */
+/* Образ со щёткой в руке (готовые PNG) */
+SHOP.outfits.items.forEach(function(it) {
+  it.fullBrush = it.full.replace('-full.png', '-full-brush.png');
+});
+var ALL_ITEMS = [];
+SHOP_CATS.forEach(function(cat) {
+  SHOP[cat].items.forEach(function(it){ ALL_ITEMS.push(Object.assign({ cat: cat }, it)); });
+});
+function itemById(id) {
+  for (var i = 0; i < ALL_ITEMS.length; i++) if (ALL_ITEMS[i].id === id) return ALL_ITEMS[i];
+  return null;
+}
+function itemCatById(id) {
+  var it = itemById(id);
+  return it ? it.cat : null;
+}
+function itemNameById(id) {
+  var it = itemById(id);
+  return it ? it.name : '';
+}
+/* Картинка-«витрина» для предмета: для одежды — полный образ, для остальных — img */
+function itemImgById(id) {
+  var it = itemById(id);
+  if (!it) return '';
+  if (it.cat === 'outfits') return it.full;
+  return it.img;
+}
+function isOwned(id) { return state.owned.indexOf(id) !== -1; }
+
+var shopCat = 'outfits';
+function renderShop() {
+  var box = $('shopItems'); if (!box) return;
+  $('braveNum').textContent = state.brave;
+  var hb = $('braveNumHeader'); if (hb) hb.textContent = state.brave;
+  box.innerHTML = '';
+  SHOP[shopCat].items.forEach(function(it) {
+    var d = document.createElement('div');
+    var worn = state.wear && state.wear[wearKey(shopCat)] === it.id;
+    var secret = !isOwned(it.id) && it.price > 0;   /* не куплен и не даром: скрытая шмотка */
+    d.className = 'shop-item' + (worn ? ' worn' : '') + (secret ? ' secret' : '');
+    var imgBox = document.createElement('div'); imgBox.className = 'si-img';
+    if (it.cat === 'outfits' || (!it.cat && it.top)) {
+      /* Одежда в магазине: топ + штаны стопкой */
+      var duo = document.createElement('div'); duo.className = 'duo';
+      var t = document.createElement('img'); t.src = it.top; t.alt = it.name; t.className = 'si-top';
+      var p = document.createElement('img'); p.src = it.pants; p.className = 'si-pants'; p.alt = '';
+      duo.appendChild(t); duo.appendChild(p);
+      imgBox.appendChild(duo);
+    } else {
+      var img = document.createElement('img'); img.src = itemImgById(it.id); img.alt = it.name;
+      imgBox.appendChild(img);
+    }
+    var nm = document.createElement('div'); nm.className = 'si-name';
+    nm.textContent = secret ? '???' : it.name;
+    var btn = document.createElement('button'); btn.className = 'si-btn'; btn.type = 'button';
+    function twoLineBtn(first, second) {
+      btn.innerHTML = first + (second ? '<span class="si-price">' + second + '</span>' : '');
+    }
+    if (worn) {
+      btn.className += ' worn-b'; btn.textContent = '👑 Надето';
+    } else if (isOwned(it.id)) {
+      btn.className += ' wear'; btn.textContent = 'Надеть';
+      bindTap(btn, function(ev) { ev.stopPropagation && ev.stopPropagation(); wearItem(shopCat, it.id); });
+    } else if (it.price === 0) {
+      btn.className += ' buy'; twoLineBtn('Купить', '0 👑');
+      bindTap(btn, function(ev) { ev.stopPropagation && ev.stopPropagation(); buyItem(shopCat, it); });
+    } else if (state.brave >= it.price) {
+      btn.className += ' buy'; twoLineBtn('Купить', it.price + ' 👑');
+      bindTap(btn, function(ev) { ev.stopPropagation && ev.stopPropagation(); buyItem(shopCat, it); });
+    } else {
+      btn.className += ' poor'; twoLineBtn('Нужно', it.price + ' 👑');
+    }
+    /* Клик по карточке (не по кнопке) — предпросмотр. Обычный click:
+       скролл пальцем по карточке больше не открывает предпросмотр */
+    d.addEventListener('click', function(ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('.si-btn')) return;
+      openPreview(it.id);
+    });
+    d.appendChild(imgBox); d.appendChild(nm); d.appendChild(btn);
+    box.appendChild(d);
+  });
+}
+function bindShopTabs() {
+  var tabs = document.querySelectorAll('.shop-tab');
+  Array.prototype.forEach.call(tabs, function(t) {
+    bindTap(t, function() {
+      Array.prototype.forEach.call(tabs, function(x){ x.classList.remove('active'); });
+      t.classList.add('active');
+      shopCat = t.dataset.cat;
+      renderShop();
+    });
+  });
+}
+function buyItem(cat, it) {
+  if (isOwned(it.id) || state.brave < it.price) return;
+  state.brave -= it.price;
+  state.owned.push(it.id);
+  state.wear[wearKey(cat)] = it.id;   /* купил = сразу надел */
+  save();
+  renderShop(); renderAvatar(); renderInv();
+  gemTune(); confetti(); vibrate(60);
+  showModalImg(itemImgById(it.id), 'Куплено и надето: ' + it.name + '!',
+    'Зубовей сияет! Осталось храбриков: ' + state.brave + ' 👑. Образ виден в кабинете и на зубках.');
+}
+/* Ключ состояния wear: outfit / brush / acc (нормализуем 'outfits'->'outfit', 'brushes'->'brush') */
+function wearKey(cat) {
+  if (cat === 'outfits') return 'outfit';
+  if (cat === 'brushes') return 'brush';
+  return cat; /* acc */
+}
+function wearItem(cat, id) {
+  state.wear[wearKey(cat)] = id;
+  save();
+  renderShop(); renderAvatar(); renderInv();
+  fixTune(); vibrate(30);
+}
+
+/* ---------- КАБИНЕТ: инвентарь (3 ячейки + гардероб купленного) ---------- */
+function renderInv() {
+  var box = $('invGrid'); if (!box) return;
+  box.innerHTML = '';
+  var cells = [
+    { cat:'outfits', ico:'👕', label:'Одежда (топ и штаны)', fallback:'zubovey-web.png' },
+    { cat:'brushes', ico:'🪥', label:'Личная щётка',         fallback:null },
+    { cat:'acc',     ico:'✨', label:'Аксессуар',            fallback:null }
+  ];
+  cells.forEach(function(cellDef) {
+    var cat = cellDef.cat;
+    var wornId = state.wear && state.wear[wearKey(cat)];
+    var worn = wornId ? itemById(wornId) : null;
+    var b = document.createElement('button');
+    b.className = 'inv-cell' + (worn ? ' active' : ' empty');
+    b.type = 'button';
+    if (worn) {
+      if (worn.cat === 'outfits') {
+        /* Топ + штаны, как в магазине храбрости */
+        var duo = document.createElement('div'); duo.className = 'duo';
+        var t = document.createElement('img'); t.src = worn.top; t.alt = worn.name; t.className = 'si-top';
+        var p = document.createElement('img'); p.src = worn.pants; p.alt = ''; p.className = 'si-pants';
+        duo.appendChild(t); duo.appendChild(p);
+        b.appendChild(duo);
+      } else {
+        var im = document.createElement('img');
+        im.src = worn.img;
+        im.alt = worn.name;
+        b.appendChild(im);
+      }
+      var lb = document.createElement('div');
+      lb.className = 'inv-label'; lb.textContent = worn.name;
+      b.appendChild(lb);
+      b.title = worn.name;
+    } else {
+      var ic = document.createElement('div'); ic.className = 'inv-ico'; ic.textContent = cellDef.ico;
+      var lb2 = document.createElement('div'); lb2.className = 'inv-label'; lb2.textContent = cellDef.label;
+      b.appendChild(ic); b.appendChild(lb2);
+    }
+    bindTap(b, function() { openPreview(wornId || null, cat); });
+    box.appendChild(b);
+  });
+  renderOwned();
+}
+
+/* Все купленные образы отдельными иконками в кабинете */
+function renderOwned() {
+  var box = $('ownGrid'); if (!box) return;
+  box.innerHTML = '';
+  var owned = (state.owned || []).map(function(id){ return itemById(id); }).filter(function(it){ return it && it; });
+  if (!owned.length) {
+    var empty = document.createElement('p');
+    empty.className = 'karies-note';
+    empty.textContent = 'Пока ничего не куплено. Загляни в магазин храбриков (вкладка «Кариес»)!';
+    box.appendChild(empty);
+    return;
+  }
+  owned.forEach(function(it) {
+    var worn = state.wear[wearKey(it.cat)] === it.id;
+    var b = document.createElement('button');
+    b.className = 'own-cell' + (worn ? ' worn' : '');
+    b.type = 'button';
+    var im = document.createElement('img');
+    im.src = it.cat === 'outfits' ? it.full : it.img;
+    im.alt = it.name;
+    var lb = document.createElement('div');
+    lb.className = 'own-label';
+    lb.textContent = (worn ? '👑 ' : '') + it.name;
+    b.appendChild(im); b.appendChild(lb);
+    bindTap(b, function() { openPreview(it.id); });
+    box.appendChild(b);
+  });
+}
+
+/* ---------- ПРЕДПРОСМОТР ШМОТКИ ---------- */
+var pvCurrent = null;   /* предмет или null */
+var pvCat = null;       /* категория для пустой ячейки */
+function openPreview(id, cat) {
+  pvCat = cat || (id ? itemCatById(id) : null) || 'outfits';
+  pvCurrent = id ? itemById(id) : null;
+  var modal = $('pvModal');
+  var title = $('pvTitle'), img = $('pvImg'), info = $('pvInfo');
+  var wearBtn = $('pvWear'), buyBtn = $('pvBuy');
+  if (pvCurrent) {
+    var secret = !isOwned(pvCurrent.id) && pvCurrent.price > 0;
+    title.textContent = secret ? '???' : pvCurrent.name;
+    if (secret) {
+      /* Некупленное из магазина: скрытый образ с «?» поверх */
+      var raw = pvCurrent.cat === 'outfits' ? pvCurrent.full : pvCurrent.img;
+      img.src = raw;
+      img.className = 'secret';
+      $('pvImg').parentElement.classList.remove('noq');
+      info.innerHTML = 'Эта шмотка пока закрыта.<br>Цена: ' + pvCurrent.price +
+        ' храбриков 👑. У тебя: ' + state.brave + ' 👑.';
+      wearBtn.textContent = 'Надеть';
+      wearBtn.classList.add('disabled');
+      buyBtn.classList.remove('disabled');
+      buyBtn.innerHTML = 'Купить<span class="si-price">' + pvCurrent.price + ' 👑</span>';
+      buyBtn.classList.toggle('disabled', state.brave < pvCurrent.price);
+      modal.classList.remove('hidden');
+      return;
+    }
+    /* На предпросмотре одежды — собранный образ (топ+штаны); остальное — картинка */
+    img.src = pvCurrent.cat === 'outfits' ? pvCurrent.full : pvCurrent.img;
+    img.className = pvCurrent.cat === 'outfits' ? 'composed' : '';
+    $('pvImg').parentElement.classList.add('noq');
+    var lines = [];
+    if (pvCurrent.cat === 'outfits') lines.push('Комплект: топ и штаны. Как Зубовей ходит в гости.');
+    if (pvCurrent.cat === 'brushes') lines.push('Личная щётка Зубовея — с ней чистка веселее!');
+    if (pvCurrent.cat === 'acc')     lines.push('Аксессуар для особого образа.');
+    if (isOwned(pvCurrent.id)) lines.push('Уже куплено ✔');
+    else if (pvCurrent.price === 0) lines.push('Этот комплект даром 🎁. У тебя: ' + state.brave + ' 👑.');
+    else lines.push('Цена: ' + pvCurrent.price + ' храбриков 👑. У тебя: ' + state.brave + ' 👑.');
+    info.innerHTML = lines.join('<br>');
+    wearBtn.classList.remove('disabled');
+    if (isOwned(pvCurrent.id)) {
+      wearBtn.textContent = state.wear[wearKey(pvCurrent.cat)] === pvCurrent.id ? '👑 Надето' : 'Надеть';
+      buyBtn.classList.add('disabled');
+      buyBtn.textContent = 'Куплено';
+    } else {
+      wearBtn.textContent = 'Надеть';
+      wearBtn.classList.add('disabled');
+      buyBtn.classList.remove('disabled');
+      buyBtn.innerHTML = 'Купить<span class="si-price">' + pvCurrent.price + ' 👑</span>';
+      buyBtn.classList.toggle('disabled', state.brave < pvCurrent.price);
+    }
+  } else {
+    /* Пустая ячейка: предлагаем первый незакупленный предмет категории */
+    var first = SHOP[pvCat].items.find(function(it){ return !isOwned(it.id); });
+    var any = first || SHOP[pvCat].items[0];
+    title.textContent = any.name;
+    img.src = itemImgById(any.id);
+    img.className = any.cat === 'outfits' ? 'composed' : '';
+    info.innerHTML = (isOwned(any.id)
+      ? 'У тебя уже есть эта шмотка — можно надеть!'
+      : (any.price === 0 ? 'Этот комплект даром 🎁' : 'Цена: ' + any.price + ' храбриков 👑. У тебя: ' + state.brave + ' 👑.')) +
+      '<br><span style="opacity:.65">Хочешь другую — выбери в магазине (вкладка «Кариес»).</span>';
+    wearBtn.classList.remove('disabled');
+    if (isOwned(any.id)) {
+      wearBtn.textContent = 'Надеть';
+      buyBtn.classList.add('disabled'); buyBtn.textContent = 'Куплено';
+    } else {
+      wearBtn.classList.add('disabled'); wearBtn.textContent = 'Надеть';
+      buyBtn.innerHTML = 'Купить<span class="si-price">' + any.price + ' 👑</span>';
+      buyBtn.classList.toggle('disabled', state.brave < any.price);
+    }
+    pvCurrent = any;
+  }
+  modal.classList.remove('hidden');
+}
+function closePreview() {
+  closeModalSafe();
+}
+function pvWearHandler() {
+  if (!pvCurrent || !isOwned(pvCurrent.id)) return;
+  wearItem(pvCurrent.cat, pvCurrent.id);
+  closePreview();
+  showModalImg(itemImgById(pvCurrent.id), 'Надето: ' + pvCurrent.name + '!',
+    'Зубовей доволен! Посмотри на него в кабинете 🙂');
+}
+function pvBuyHandler() {
+  if (!pvCurrent || isOwned(pvCurrent.id) || state.brave < pvCurrent.price) return;
+  buyItem(pvCurrent.cat, pvCurrent);
+  /* Обновляем кнопки предпросмотра после покупки */
+  openPreview(pvCurrent.id, pvCurrent.cat);
+}
+
+/* ---------- Композитный образ Зубовея ---------- */
+/* AV_CACHE — заранее прогретый кэш картинок, чтобы собирать образ синхронно */
+var AV_CACHE = {};
+function preloadShopImages(cb) {
+  var srcs = ['zubovey-web.png'];
+  ALL_ITEMS.forEach(function(it) {
+    if (it.cat === 'outfits') { srcs.push(it.top); srcs.push(it.pants); srcs.push(it.full); }
+    else srcs.push(it.img);
+  });
+  var left = srcs.length;
+  srcs.forEach(function(src) {
+    if (AV_CACHE[src]) { left--; return; }
+    var im = new Image();
+    im.onload = im.onerror = function() { left--; if (!left && cb) cb(); };
+    im.src = src;
+    AV_CACHE[src] = im;
+  });
+  if (!left && cb) cb();
+}
+/* Позиции аксессуаров на образе 142x340: [ширина доля, y доля, сдвиг x доля] */
+var ACC_POS = {
+  71:[0.30, 0.295, 0.00],  /* бусы на воротнике */
+  72:[0.20, 0.63,  0.34],  /* колокольчик у пояса */
+  73:[0.24, 0.64, -0.34],  /* мешочек у пояса */
+  74:[0.44, 0.02,  0.00],  /* корона */
+  75:[0.42, 0.52,  0.00],  /* шарфик */
+  76:[0.18, 0.64,  0.30]   /* значок */
+};
+function avatarDataUrl() {
+  var wear = state.wear || {};
+  var base = AV_CACHE['zubovey-web.png'];
+  var outfit = wear.outfit ? itemById(wear.outfit) : null;
+  if (!outfit || !base || !base.complete || !base.naturalWidth) return 'zubovey-web.png';
+  var W = 142, H = 340;
+  var canvas = document.createElement('canvas');
+  canvas.width = W * 2; canvas.height = H * 2;
+  var ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  /* База — Зубовей, растянутый до пропорций образа */
+  ctx.drawImage(base, 0, 0, W * 2, H * 2);
+  /* Пиксель-арт аксессуаров рисуем без сглаживания, чтобы не мылились */
+  function drawPixelated(img, x, y, w, h) {
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(img, x, y, w, h);
+    ctx.restore();
+  }
+  /* Штаны: от талии (56%) до пола */
+  var pants = AV_CACHE[outfit.pants];
+  if (pants && pants.complete && pants.naturalWidth) {
+    var ph = Math.round(H * (1 - 0.56)) * 2;
+    var pw = Math.round(pants.naturalWidth * (ph / pants.naturalHeight));
+    ctx.drawImage(pants, Math.round((W * 2 - pw) / 2), H * 2 - ph, pw, ph);
+  }
+  /* Топ поверх штанов (заправлён) */
+  var top = AV_CACHE[outfit.top];
+  if (top && top.complete && top.naturalWidth) {
+    var th = Math.round(H * 0.44) * 2;
+    var tw = Math.round(top.naturalWidth * (th / top.naturalHeight));
+    var ty = Math.round((H * 0.56 + H * 0.15) * 2) - th;
+    ctx.drawImage(top, Math.round((W * 2 - tw) / 2), ty, tw, th);
+  }
+  /* Аксессуар */
+  if (wear.acc) {
+    var acc = itemById(wear.acc);
+    var pos = ACC_POS[wear.acc] || [0.3, 0.6, 0];
+    var ac = AV_CACHE[acc.img];
+    if (ac && ac.complete && ac.naturalWidth) {
+      var aw = Math.round(W * pos[0]) * 2;
+      var ah = Math.round(ac.naturalHeight * (aw / ac.naturalWidth));
+      var ax = Math.round((W / 2 + W * pos[2]) * 2 - aw / 2);
+      var ay = Math.round(H * pos[1]) * 2;
+      drawPixelated(ac, ax, ay, aw, ah);
+    }
+  }
+  /* Личная щётка в руке */
+  if (wear.brush) {
+    var brItem = itemById(wear.brush);
+    var br = AV_CACHE[brItem.img];
+    if (br && br.complete && br.naturalWidth) {
+      var bh = Math.round(H * 0.30) * 2;
+      var bw = Math.round(br.naturalWidth * (bh / br.naturalHeight));
+      ctx.drawImage(br, W * 2 - bw - Math.round(W * 0.04), Math.round(H * 0.36) * 2, bw, bh);
+    }
+  }
+  return canvas.toDataURL('image/png');
+}
+/* Образ со щёткой в руке: рисуем ВЫБРАННУЮ щётку поверх полного образа на canvas.
+   Позиция кулака правой руки в HD-образах: (0.80W, 0.685H), щётка под 22°. */
+function avatarWithBrushUrl(outfit, brush) {
+  var base = AV_CACHE[outfit.full];
+  var br = AV_CACHE[brush.img];
+  if (!base || !base.complete || !base.naturalWidth) return outfit.full;
+  if (!br || !br.complete || !br.naturalWidth) return outfit.full;
+  var W = base.naturalWidth, H = base.naturalHeight;
+  var canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  var ctx = canvas.getContext('2d');
+  ctx.drawImage(base, 0, 0);
+  /* Щётка: высота 32% роста, наклон 22°, кулак держит за середину ручки */
+  var bh = H * 0.32;
+  var k = bh / br.naturalHeight;
+  var bw = br.naturalWidth * k;
+  ctx.save();
+  ctx.translate(W * 0.80, H * 0.685);
+  ctx.rotate(-22 * Math.PI / 180);   /* щетина вверх-вправо */
+  ctx.drawImage(br, -bw / 2, -bh / 2, bw, bh);
+  ctx.restore();
+  return canvas.toDataURL('image/png');
+}
+function renderAvatar() {
+  /* Там, где Зубовей стоит один (шапка, зубки, кабинет) — полный образ выбранного комплекта;
+     без выбора — базовый Зубовей со шкатулкой. Выбрана щётка — она в руке */
+  var outfit = state.wear && state.wear.outfit ? itemById(state.wear.outfit) : null;
+  var brush  = state.wear && state.wear.brush ? itemById(state.wear.brush) : null;
+  var src = 'zubovey-web.png';
+  if (outfit) src = brush ? avatarWithBrushUrl(outfit, brush) : outfit.full;
+  var img = $('avatarImg'); if (!img) return;
+  img.src = src;
+  img.style.imageRendering = 'auto';
+  var hz = $('headerZub');
+  if (hz) hz.src = src;
+  var ba = $('brushAvatar');
+  if (ba) ba.src = src;
+  var hello = $('avatarHello'), wearBox = $('avatarWear');
+  if (hello) {
+    var phrases = ['Привет!', 'Зубки блестят?', 'Я готов к подвигам!', 'Улыбайся шире!'];
+    hello.innerHTML = '<b>' + phrases[Math.floor(Date.now()/86400000) % phrases.length] + '</b> Я Зубовей 🙂';
+  }
+  if (wearBox) {
+    var parts = [];
+    if (state.wear.outfit) parts.push('👔 ' + itemNameById(state.wear.outfit));
+    if (state.wear.brush)  parts.push('🪥 ' + itemNameById(state.wear.brush));
+    if (state.wear.acc)    parts.push('✨ ' + itemNameById(state.wear.acc));
+    wearBox.textContent = parts.length ? 'Надето: ' + parts.join(' • ') : 'Пока в обычном наряде — загляни в магазин!';
+  }
+}
+
+
+/* ---------- ИГРА «НАЙДИ ОДИНАКОВЫЕ НОСКИ» ---------- */
+var SOCK_EMOJI = ['🧦','🧤','🧣','🧢','👟','🧸','🎀','🩴'];
+var SOCK_PAIRS = 8, SOCK_TRIES = 10;
+var sockDeck = [], sockOpen = [], sockFound = 0, sockMiss = 0, sockTries = 0, sockLock = false;
+function sockBest() { return state.sockBest || 0; }
+function renderSockStats() {
+  $('sockPairs').textContent = sockFound;
+  $('sockPairsMax').textContent = SOCK_PAIRS;
+  $('sockMiss').textContent = sockMiss;
+  $('sockMissMax').textContent = SOCK_TRIES;
+  $('sockBest').textContent = sockBest();
+}
+function newSockGame() {
+  sockDeck = []; sockOpen = []; sockFound = 0; sockMiss = 0; sockTries = SOCK_TRIES; sockLock = false;
+  for (var i = 0; i < SOCK_PAIRS; i++) { sockDeck.push(i, i); }
+  /* Перемешиваем (Фишер—Йетс) */
+  for (var j = sockDeck.length - 1; j > 0; j--) {
+    var k = Math.floor(Math.random() * (j + 1));
+    var t = sockDeck[j]; sockDeck[j] = sockDeck[k]; sockDeck[k] = t;
+  }
+  renderSockStats(); renderSockGrid();
+}
+function renderSockGrid() {
+  var box = $('sockGrid'); if (!box) return;
+  box.innerHTML = '';
+  sockDeck.forEach(function(kind, i) {
+    var b = document.createElement('button');
+    b.className = 'sock-cell'; b.type = 'button';
+    b.dataset.kind = kind; /* вид носка — для тестов и подсветки пар */
+    if (sockOpen[i] === 'done') { b.classList.add('done'); b.innerHTML = '<span class="sock-ico">' + SOCK_EMOJI[kind] + '</span>'; }
+    else if (sockOpen[i] === 'open') { b.classList.add('open'); b.innerHTML = '<span class="sock-ico">' + SOCK_EMOJI[kind] + '</span>'; }
+    else { b.textContent = '❓'; }
+    bindTap(b, function() { sockTap(i, b); });
+    box.appendChild(b);
+  });
+}
+function sockTap(i, btn) {
+  if (sockLock || sockOpen[i] || sockTries <= 0) return;
+  audioInit();
+  sockOpen[i] = 'open';
+  btn.classList.add('open');
+  btn.innerHTML = '<span class="sock-ico">' + SOCK_EMOJI[sockDeck[i]] + '</span>';
+  tone(560, 0, .08, 'sine', .12);
+  var openIdx = sockOpen.map(function(s, k){ return s === 'open' ? k : -1; })
+                        .filter(function(k){ return k >= 0; });
+  if (openIdx.length < 2) return;
+  /* Открыты две — проверяем пару */
+  var a = openIdx[0], b = openIdx[1];
+  sockLock = true;
+  if (sockDeck[a] === sockDeck[b]) {
+    sockOpen[a] = sockOpen[b] = 'done';
+    sockFound++;
+    sockLock = false;
+    tone(880, 0, .12, 'sine', .16); tone(1175, .08, .12, 'sine', .12);
+    vibrate(40);
+    state.brave += 2; save();
+    renderSockStats(); renderShop();
+    var cells = $('sockGrid').children;
+    cells[a].classList.remove('open'); cells[b].classList.remove('open');
+    cells[a].classList.add('done'); cells[b].classList.add('done');
+    if (sockFound === SOCK_PAIRS) {
+      state.brave += 5; save(); renderShop();
+      if (sockFound > sockBest()) { state.sockBest = sockFound; save(); }
+      renderSockStats();
+      confetti(); winTune(); vibrate([100,60,100,60,200]);
+      showModal('🧦', 'Все пары найдены!',
+        'Зубка в восторге! Премия +5 храбриков 👑. За пары заработано: ' + (SOCK_PAIRS * 2 + 5) + ' 👑');
+    }
+  } else {
+    sockMiss++; sockTries--;
+    renderSockStats();
+    tone(220, 0, .12, 'square', .08);
+    setTimeout(function() {
+      sockOpen[a] = sockOpen[b] = undefined;
+      var cells2 = $('sockGrid').children;
+      cells2[a].classList.remove('open'); cells2[b].classList.remove('open');
+      cells2[a].textContent = '❓'; cells2[b].textContent = '❓';
+      sockLock = false;
+      if (sockTries <= 0) sockFail();
+    }, 650);
+  }
+}
+function sockFail() {
+  if (sockFound > sockBest()) { state.sockBest = sockFound; save(); renderSockStats(); }
+  sadTune();
+  showModal('🐭', 'Попытки кончились!',
+    'Найдено пар: ' + sockFound + ' из ' + SOCK_PAIRS + '. Зубка верит — в следующий раз повезёт! ' +
+    'За найденные пары уже начислено ' + sockFound * 2 + ' храбриков 👑');
+}
+
+/* ---------- Мышка Зубка ---------- */
+function renderTeeth() {
+  var list = $('teethList'); list.innerHTML = '';
+  if (!state.teeth.length) {
+    $('teethHint').textContent = 'Пока зубиков нет. Когда выпадет первый — запиши его здесь!';
+    return;
+  }
+  state.teeth.forEach(function(t, i) {
+    var item = document.createElement('div');
+    item.className = 'tooth-item';
+    var name = document.createElement('span'); name.textContent = t.name;
+    var date = document.createElement('span'); date.className = 't-date'; date.textContent = t.date;
+    var del = document.createElement('button'); del.className = 't-del'; del.type = 'button'; del.textContent = '🗑️';
+    del.addEventListener('click', function() {
+      if (!confirm('Мышка Зубка уже забрала этот зубик? Удалить запись?')) return;
+      state.teeth.splice(i, 1); save(); renderTeeth();
+    });
+    item.appendChild(document.createTextNode('🦷 '));
+    item.appendChild(name); item.appendChild(date); item.appendChild(del);
+    list.appendChild(item);
+  });
+  $('teethHint').textContent = 'Всего зубиков: ' + state.teeth.length + ' 🐭';
+}
+
+/* ---------- Дедушка Кариес ---------- */
+var KARIES_HP_MAX = 10, kariesHp = KARIES_HP_MAX, kariesActive = false;
+/* Реплики для всплывающих голов: [лицо-кадр karies-1..6, фраза] */
+var KARIES_POPS = [
+  [1, 'Ой! Щётка! Больно же! 😵'],
+  [2, 'Ну хватит, я хороший! 😅'],
+  [3, 'Я же вредный, но обаятельный! 🧙‍♂️'],
+  [2, 'Караул! Слабею… 🥴'],
+  [4, 'Врууум — муха-гонщица! 🏍️'],
+  [5, 'Мама! Унесите меня! 😫'],
+  [6, 'Убегаю-у-у! 👴💨'],
+  [3, 'Ай! Зубки мои… кариесные! 🍬'],
+  [5, 'Отступаю! Паста коварна! 🧪'],
+  [6, 'Ах ты ж! Побег отменяется… 😵‍💫']
+];
+
+/* ---------- Конфетти / модалка ---------- */
+var COLORS = ['#ff6b6b','#ffd93d','#6bcb77','#4d96ff','#a66cff','#ff8fab'];
+function confetti() {
+  for (var i = 0; i < 50; i++) {
+    var c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random()*100 + 'vw';
+    c.style.background = COLORS[Math.floor(Math.random()*COLORS.length)];
+    c.style.animationDuration = (2 + Math.random()*1.5) + 's';
+    c.style.animationDelay = Math.random()*.5 + 's';
+    document.body.appendChild(c);
+    (function(el){ setTimeout(function(){ el.remove(); }, 4500); })(c);
+  }
+}
+function showModal(emoji, title, text) {
+  $('mEmoji').textContent = emoji; $('mTitle').textContent = title; $('mText').textContent = text;
+  $('mEmoji').classList.remove('hidden');
+  $('mImgWrap').classList.add('hidden');
+  modal.classList.remove('hidden');
+}
+/* Модалка с картинкой (самоцвет, шкатулка, Зубовей) */
+function showModalImg(imgSrc, title, text) {
+  $('mEmoji').classList.add('hidden');
+  $('mImgWrap').classList.remove('hidden');
+  $('mImg').src = imgSrc;
+  $('mTitle').textContent = title; $('mText').textContent = text;
+  modal.classList.remove('hidden');
+}
+
+/* ---------- Обработчики ---------- */
+function toggleSound() {
+  state.sound = !state.sound;
+  soundBtn.textContent = state.sound ? '🔊' : '🔇';
+  save();
+  if (state.sound) { audioInit(); tone(880,0,.15,'sine'); }
+  else { stopMelody(); }
+}
+function resetAll() {
+  if (!confirm('Сбросить все звёздочки, самоцветы и записи? Это нельзя отменить.')) return;
+  if (!confirm('Точно сбросить? Зубовей будет грустить 😢')) return;
+  state = defaults(); save();
+  renderStats(); renderCalendar(); renderChest(); renderTeeth();
+  renderShop(); renderAvatar(); renderSockStats();
+  newMatchGame(); newSockGame();
+}
+
+/* =====================================================
+   ИГРА «ТРИ В РЯД»: камушки-самоцветы (картинки GEMS)
+   ===================================================== */
+var M_SIZE = 6, M_TYPES = GEMS.length; // поле 6x6, 6 видов камней
+var mGrid = [], mSel = -1, mScore = 0, mMoves = 0, mBusy = false;
+/* Рекорд хранится в общем состоянии (state.m3best) — так же надёжно, как звёзды и камни */
+function mBest() { return state.m3best || 0; }
+function mSetBest(v) { state.m3best = v; save(); }
+
+function mNewBoard() {
+  mGrid = [];
+  for (var r = 0; r < M_SIZE; r++) {
+    var row = [];
+    mGrid.push(row); /* кладём ряд сразу — mMakesLine видит текущую строку при генерации */
+    for (var c = 0; c < M_SIZE; c++) {
+      var t, guard = 0;
+      do {
+        t = Math.floor(Math.random() * M_TYPES); guard++;
+      } while (guard < 40 && mMakesLine(r, c, t));
+      row.push(t);
+    }
+  }
+}
+/* Есть ли уже 3 в ряд, если поставить тип t в (r,c) — используется и при генерации, и при проверке ходов */
+function mMakesLine(r, c, t) {
+  var n = 1, i, j;
+  for (i = c - 1; i >= 0 && mAt(r, i, t); i--) n++;
+  for (i = c + 1; i < M_SIZE && mAt(r, i, t); i++) n++;
+  if (n >= 3) return true;
+  n = 1;
+  for (j = r - 1; j >= 0 && mAt(j, c, t); j--) n++;
+  for (j = r + 1; j < M_SIZE && mAt(j, c, t); j++) n++;
+  return n >= 3;
+}
+function mAt(r, c, t) {
+  if (r < 0 || c < 0 || r >= M_SIZE || c >= M_SIZE) return false;
+  var row = mGrid[r];
+  if (!row) return false; /* ряд ещё не создан (идёт генерация поля) */
+  return row[c] === t;
+}
+function renderMatchGame() {
+  var box = $('mGrid'); if (!box) return;
+  box.innerHTML = '';
+  mGrid.forEach(function(row, r) {
+    row.forEach(function(t, c) {
+      var cell = document.createElement('div');
+      cell.className = 'm-cell';
+      cell.id = 'mc' + r + '_' + c;
+      if (t >= 0) {
+        var img = document.createElement('img');
+        img.src = GEMS[t].img; img.alt = '';
+        cell.appendChild(img);
+      }
+      (function(rr, cc) {
+        bindTap(cell, function() { mTap(rr, cc); });
+      })(r, c);
+      box.appendChild(cell);
+    });
+  });
+  $('mScore').textContent = mScore;
+  $('mMoves').textContent = mMoves;
+  /* На табло — максимум из сохранённого рекорда и текущего счёта партии */
+  $('mBest').textContent = String(Math.max(mBest(), mScore));
+}
+function newMatchGame() {
+  mScore = 0; mMoves = 20; mSel = -1; mBusy = false;
+  mNewBoard();
+  renderMatchGame();
+}
+/* Клик по камушку: выбрать / поменять местами с выбранным */
+function mTap(r, c) {
+  if (mBusy || mMoves <= 0) return;
+  audioInit();
+  if (mSel < 0) {
+    mSel = r * M_SIZE + c;
+    $('mc' + r + '_' + c).classList.add('sel');
+    tone(520, 0, .08, 'sine', .12);
+    return;
+  }
+  var sr = Math.floor(mSel / M_SIZE), sc = mSel % M_SIZE;
+  $('mc' + sr + '_' + sc).classList.remove('sel');
+  mSel = -1;
+  if (sr === r && sc === c) return; /* повторный клик — снять выбор */
+  if (Math.abs(sr - r) + Math.abs(sc - c) !== 1) { /* не сосед — лёгкое «не-а» */
+    tone(200, 0, .1, 'square', .08);
+    var el = $('mc' + r + '_' + c);
+    el.classList.add('shake'); setTimeout(function(){ el.classList.remove('shake'); }, 320);
+    return;
+  }
+  /* Меняем местами */
+  var tmp = mGrid[sr][sc];
+  mGrid[sr][sc] = mGrid[r][c];
+  mGrid[r][c] = tmp;
+  if (mMakesLine(r, c, mGrid[r][c]) || mMakesLine(sr, sc, mGrid[sr][sc])) {
+    mMoves--;
+    mBusy = true;
+    renderMatchGame();
+    tone(700, 0, .1, 'triangle', .14);
+    setTimeout(function() { mResolve(); }, 280);
+  } else {
+    /* Ход не собрал тройку — откатываем */
+    var back = mGrid[sr][sc];
+    mGrid[sr][sc] = mGrid[r][c];
+    mGrid[r][c] = back;
+    tone(200, 0, .1, 'square', .08);
+  }
+}
+/* Каскад: удаляем линии, падение, новые камни — до стабильности */
+function mResolve() {
+  var toRemove = [], r, c, t;
+  for (r = 0; r < M_SIZE; r++) {
+    for (c = 0; c < M_SIZE; c++) {
+      t = mGrid[r][c];
+      if (t < 0) continue;
+      if (c + 2 < M_SIZE && mGrid[r][c+1] === t && mGrid[r][c+2] === t) toRemove.push([r,c],[r,c+1],[r,c+2]);
+      if (r + 2 < M_SIZE && mGrid[r+1][c] === t && mGrid[r+2][c] === t) toRemove.push([r,c],[r+1,c],[r+2,c]);
+    }
+  }
+  if (!toRemove.length) { mBusy = false; mCheckEnd(); return; }
+  toRemove.forEach(function(rc) {
+    var el = $('mc' + rc[0] + '_' + rc[1]);
+    if (el) el.classList.add('pop');
+  });
+  tone(880, 0, .12, 'sine', .16); tone(1175, .07, .12, 'sine', .12);
+  mScore += toRemove.length * 10;
+  $('mScore').textContent = mScore;
+  /* Рекорд на табло обновляется живым счётом; запись в хранилище — каждые 5 ходов */
+  if (mScore > mBest()) $('mBest').textContent = String(mScore);
+  setTimeout(function() {
+    /* Удаляем и роняем столбики */
+    toRemove.forEach(function(rc) { mGrid[rc[0]][rc[1]] = -1; });
+    for (c = 0; c < M_SIZE; c++) {
+      var write = M_SIZE - 1;
+      for (r = M_SIZE - 1; r >= 0; r--) {
+        if (mGrid[r][c] >= 0) {
+          mGrid[write][c] = mGrid[r][c];
+          if (write !== r) mGrid[r][c] = -1;
+          write--;
+        }
+      }
+      for (var rr = write; rr >= 0; rr--) mGrid[rr][c] = Math.floor(Math.random() * M_TYPES);
+    }
+    renderMatchGame();
+    mResolve(); /* каскад продолжается */
+  }, 260);
+}
+function mCheckEnd() {
+  if (mMoves > 0) {
+    /* Сохраняем рекорд раз в 5 ходов и проверяем, остались ли варианты */
+    if (mMoves % 5 === 0) mSaveProgress();
+    if (!mHasMoves()) { mNoMoves(); }
+    return;
+  }
+  if (mScore > mBest()) mSetBest(mScore);
+  $('mBest').textContent = mBest();
+  /* Храбрики: 1 за каждые 10 очков */
+  var earned = Math.floor(mScore / 10);
+  if (earned > 0) { state.brave += earned; save(); renderShop(); renderAvatar(); }
+  if (mScore >= 500) {
+    confetti(); winTune();
+    showModalImg('star.png', '⭐ Храбрость собрана!',
+      mScore + ' очков! Зубовей гордится тобой — настоящая искра храбрости! +' + earned + ' храбриков 👑');
+  } else {
+    showModal('💎', 'Игра закончена!', mScore + ' очков → +' + earned + ' храбриков 👑. Ещё разок? Камушки ждут!');
+  }
+}
+/* Сохранение рекорда по интервалу ходов */
+var M_SAVE_EVERY = 5;
+function mSaveProgress() {
+  if (mScore > mBest()) mSetBest(mScore);
+}
+/* Есть ли вообще ходы на поле: пробуем все обмены соседей, ищем тройку */
+function mHasMoves() {
+  var r, c, d;
+  for (r = 0; r < M_SIZE; r++) {
+    for (c = 0; c < M_SIZE; c++) {
+      var dirs = [[0,1],[1,0]];
+      for (d = 0; d < 2; d++) {
+        var r2 = r + dirs[d][0], c2 = c + dirs[d][1];
+        if (r2 >= M_SIZE || c2 >= M_SIZE) continue;
+        var t1 = mGrid[r][c], t2 = mGrid[r2][c2];
+        if (t1 === t2) continue;
+        mGrid[r][c] = t2; mGrid[r2][c2] = t1;
+        var ok = mMakesLine(r, c, t2) || mMakesLine(r2, c2, t1);
+        mGrid[r][c] = t1; mGrid[r2][c2] = t2;
+        if (ok) return true;
+      }
+    }
+  }
+  return false;
+}
+/* Есть ли готовые тройки на поле (после перемешивания их быть не должно) */
+function mHasLinesOnBoard() {
+  for (var r = 0; r < M_SIZE; r++) {
+    for (var c = 0; c < M_SIZE; c++) {
+      var t = mGrid[r][c];
+      if (c + 2 < M_SIZE && mGrid[r][c+1] === t && mGrid[r][c+2] === t) return true;
+      if (r + 2 < M_SIZE && mGrid[r+1][c] === t && mGrid[r+2][c] === t) return true;
+    }
+  }
+  return false;
+}
+/* Перемешать поле так, чтобы ходы появились, а готовых троек не было */
+function mShuffle() {
+  var guard = 0;
+  do {
+    guard++;
+    for (var r = 0; r < M_SIZE; r++) {
+      for (var c = 0; c < M_SIZE; c++) {
+        mGrid[r][c] = Math.floor(Math.random() * M_TYPES);
+      }
+    }
+  } while (guard < 200 && (mHasLinesOnBoard() || !mHasMoves()));
+  return mHasMoves();
+}
+/* Нет вариантов хода: сообщаем и обновляем поле */
+function mNoMoves() {
+  showModal('🔄', 'Нет вариантов хода!',
+    'Камушки перемешиваются заново — ищи тройки! Очки сохраняются: ' + mScore);
+  mShuffle();
+  renderMatchGame();
+  tone(392, 0, .12, 'triangle', .12); tone(523, .12, .14, 'triangle', .12);
+}
+
+/* Голова Кариеса выскакивает сбоку (слева/справа по очереди) с фразой и тает */
+var kariesPopSide = 0, kariesPopTimer = null;
+function showKariesPop(hurtCount) {
+  var stage = $('kariesStage'); if (!stage) return;
+  var old = stage.querySelector('.karies-pop');
+  if (old) old.remove();
+  if (kariesPopTimer) { clearTimeout(kariesPopTimer); kariesPopTimer = null; }
+  var pop = KARIES_POPS[Math.min(KARIES_POPS.length - 1, hurtCount - 1)] || KARIES_POPS[0];
+  var head = 1 + ((hurtCount - 1) % 6); /* голова меняется с каждым ударом */
+  var el = document.createElement('div');
+  el.className = 'karies-pop ' + (kariesPopSide % 2 === 0 ? 'left' : 'right');
+  kariesPopSide++;
+  el.innerHTML = '<img src="karies-' + head + '.png" alt="">' +
+    '<div class="pop-says">' + pop[1] + '</div>';
+  stage.appendChild(el);
+  kariesPopTimer = setTimeout(function() {
+    el.classList.add('fade');
+    setTimeout(function() { el.remove(); }, 450);
+    kariesPopTimer = null;
+  }, 1400);
+}
+
+function kariesHandler() {
+  audioInit();
+  if (!kariesActive) { kariesHp = KARIES_HP_MAX; kariesActive = true; }
+  kariesHp--;
+  hitTune(); vibrate(40);
+  var full = $('kariesFull');
+  full.classList.remove('hit'); void full.offsetWidth; full.classList.add('hit');
+  /* Полноростовой кадр урона: чем меньше храбрости, тем побитее дед (ded-full-1..6) */
+  var hurt = KARIES_HP_MAX - Math.max(0, kariesHp);          /* 1..10 */
+  var frame = Math.min(6, Math.max(1, Math.ceil(hurt / KARIES_HP_MAX * 6)));
+  full.src = 'ded-full-' + frame + '.png';
+  /* Всплывающая голова с фразой сбоку */
+  showKariesPop(hurt);
+  $('kariesHp').style.width = Math.max(0, kariesHp / KARIES_HP_MAX * 100) + '%';
+  $('kariesHpText').textContent = 'Храбрость Кариеса: ' + Math.max(0, kariesHp) + '/' + KARIES_HP_MAX;
+  /* +1 храбрик за каждый удар */
+  state.brave++; save();
+  var bn = $('braveNum'); if (bn) bn.textContent = state.brave;
+  if (kariesHp <= 0) {
+    kariesActive = false;
+    state.kariesBeaten++; state.brave += 10; save();
+    confetti(); winTune(); vibrate([100,60,100,60,200]);
+    showModal('🏆', 'Кариес убежал!',
+      'Ты прогнал его щёткой ' + state.kariesBeaten + ' раз! +' + (10 + KARIES_HP_MAX) +
+      ' храбриков 👑 — за победу и за каждый удар. Он вернётся, только если забыть чистить зубки 😄');
+    $('kariesHp').style.width = '100%';
+    $('kariesHpText').textContent = 'Храбрость Кариеса: 10/10';
+    $('kariesCaption').textContent = 'Вредный сосед пришёл грызть зубки! Прогони его щёткой — жми на кнопку!';
+    full.src = 'ded-full-1.png';
+    renderShop(); renderAvatar();
+  }
+}
+function heroHandler() {
+  var next = STATIONS.find(function(st){ return !hasGem(st.gem); });
+  if (!next) { showModal('🏆', 'Шкатулка полна!', 'Все шесть самоцветов собраны. Ты — хранитель своей улыбки!'); return; }
+  giveGem(next.gem);
+}
+/* Кнопка «Я иду…» всегда называет СЛЕДУЮЩИЙ смелый шаг; подсказка — какой самоцвет получим */
+function updateHeroButton() {
+  var btn = $('heroBtn'), hint = $('heroHint');
+  if (!btn || !hint) return;
+  var next = STATIONS.find(function(st){ return !hasGem(st.gem); });
+  if (next) {
+    btn.innerHTML = next.btn;
+    btn.disabled = false;
+    hint.textContent = 'Нажми, когда сделаешь этот смелый шаг — Зубовей вручит 💎 ' +
+      GEMS.find(function(g){ return g.id === next.gem; }).name + '. Родители могут помочь!';
+  } else {
+    btn.innerHTML = '🏆 Шкатулка собрана!';
+    btn.disabled = true;
+    hint.textContent = 'Все шесть самоцветов у тебя! Перечитай сказку перед визитом — и в путь, капитан ⚓';
+  }
+}
+function toothAddHandler() {
+  var inp = $('toothName');
+  var name = inp.value.trim();
+  if (!name) { inp.focus(); return; }
+  state.teeth.unshift({ name: name, date: new Date().toLocaleDateString('ru-RU') });
+  save(); inp.value = ''; renderTeeth();
+  gemTune(); confetti();
+  showModal('🐭', 'Зубка записала!', '«На тебе, мышка, зуб репной, а мне дай костяной!» Зубик в списке — ждём крепкий костяной 😄');
+}
+/* ---------- Табы ---------- */
+function showScreen(id) {
+  var tabs = document.querySelectorAll('.tab');
+  Array.prototype.forEach.call(tabs, function(t){ t.classList.toggle('active', t.dataset.screen === id); });
+  ['screen-brush','screen-chest','screen-tales','screen-mouse','screen-karies'].forEach(function(sid) {
+    $(sid).classList.toggle('hidden', sid !== id);
+  });
+  window.scrollTo({ top: 0 });
+}
+function bindTabs() {
+  var tabs = document.querySelectorAll('.tab');
+  function activate(tab) {
+    Array.prototype.forEach.call(tabs, function(t){ t.classList.remove('active'); });
+    tab.classList.add('active');
+    ['screen-brush','screen-chest','screen-tales','screen-mouse','screen-karies'].forEach(function(id) {
+      $(id).classList.toggle('hidden', id !== tab.dataset.screen);
+    });
+    window.scrollTo({ top: 0 });
+  }
+  Array.prototype.forEach.call(tabs, function(tab) {
+    tab.addEventListener('click', function() {
+      activate(tab);
+      try { history.replaceState(null, '', '#' + tab.dataset.screen.replace('screen-','')); } catch(e) {}
+    });
+  });
+  /* Глубокая ссылка: index.html#karies открывает вкладку «Кариес» */
+  var hash = (location.hash || '').replace('#','');
+  var wanted = document.querySelector('.tab[data-screen="screen-' + hash + '"]');
+  if (wanted) activate(wanted);
+}
+
+/* =====================================================
+   Привязка кнопок: click + pointerdown-фолбэк.
+   Гарантирует работу в Safari, Chrome и во встроенных
+   предпросмотрах, где click иногда «проглатывается».
+   ===================================================== */
+function bindTap(el, fn) {
+  if (!el) return;
+  var handled = false;
+  el.addEventListener('pointerdown', function(e) {
+    handled = true;
+    fn(e);
+    setTimeout(function(){ handled = false; }, 500);
+  });
+  el.addEventListener('click', function(e) {
+    if (handled) { handled = false; return; }
+    fn(e);
+  });
+}
+/* Глушим «сквозной» click после закрытия модалки: закрыли — и тап под ней не срабатывает */
+function closeModalSafe() {
+  var m1 = $('pvModal'), m2 = $('modal');
+  if (m1) m1.classList.add('hidden');
+  if (m2) m2.classList.add('hidden');
+  /* Блокируем остаточный тап по документу на 400 мс (иначе click уходит в карточку под модалкой) */
+  var guard = function(ev) {
+    ev.stopPropagation(); ev.preventDefault();
+  };
+  document.addEventListener('pointerdown', guard, true);
+  document.addEventListener('click', guard, true);
+  setTimeout(function() {
+    document.removeEventListener('pointerdown', guard, true);
+    document.removeEventListener('click', guard, true);
+  }, 400);
+}
+
+function init() {
+  timerText = $('timerText'); zoneLabel = $('zoneLabel'); charWrap = $('charWrap');
+  ringFg = $('ringFg'); startBtn = $('startBtn'); pauseBtn = $('pauseBtn');
+  resumeBtn = $('resumeBtn'); stopBtn = $('stopBtn'); soundBtn = $('soundBtn');
+  modal = $('modal');
+
+  bindTap(startBtn, startBrushing);
+  bindTap(pauseBtn, pauseBrushing);
+  bindTap(resumeBtn, resumeBrushing);
+  bindTap(stopBtn, stopBrushing);
+  bindTap($('mBtn'), function(){ closeModalSafe(); });
+  bindTap($('kariesTap'), kariesHandler);
+  bindTap($('heroBtn'), heroHandler);
+  bindTap($('toothAdd'), toothAddHandler);
+  bindTap($('soundBtn'), toggleSound);
+  bindTap($('resetBtn'), resetAll);
+  bindTap($('mNewGame'), newMatchGame);
+  bindTap($('sockNewGame'), newSockGame);
+  /* Кабинет: клик по Зубовее в шапке */
+  bindTap($('headerZub'), function() { showScreen('screen-brush'); renderInv(); });
+  /* Обмен звёздочек на храбрики */
+  bindTap($('starsExchange'), exchangeStars);
+  /* Предпросмотр шмотки */
+  bindTap($('pvClose'), closePreview);
+  bindTap($('pvWear'), pvWearHandler);
+  bindTap($('pvBuy'), pvBuyHandler);
+  bindShopTabs();
+  bindTabs();
+
+  soundBtn.textContent = state.sound ? '🔊' : '🔇';
+  buildBubbles();
+  renderStats(); renderCalendar(); renderChest(); renderTeeth(); updateRing();
+  renderShop(); renderSockStats(); renderInv();
+  preloadShopImages(renderAvatar);  /* спрайт соберётся, когда догреется кэш картинок */
+  renderAvatar();
+  newMatchGame();     /* стартовая доска «три в ряд» */
+  newSockGame();      /* стартовая доска «носки» */
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js').catch(function(){});
+  });
+}
+</script>
+</body>
+</html>
