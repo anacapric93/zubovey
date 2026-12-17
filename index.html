@@ -117,15 +117,21 @@
 
   .timer { text-align:center; font-size:50px; font-weight:bold; color:#e8590c;
     font-variant-numeric:tabular-nums; line-height:1.1; }
-  .zone-label { text-align:center; font-size:16.5px; margin:4px 0 12px; min-height:24px; }
+  /* Аватарка Зубовея над таймером */
+  .home-avatar { width:132px; height:132px; margin:2px auto 10px; border-radius:50%;
+    padding:4px; background:linear-gradient(135deg,#f7b733,#e8590c);
+    box-shadow:0 8px 20px rgba(232,89,12,.22); overflow:hidden; }
+  .home-avatar img { width:100%; height:100%; object-fit:cover; display:block;
+    border-radius:50%; background:#fdf1e7; }
 
-  .zones { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px; }
-  .zone-chip {
-    background:#fdf1e7; border-radius:14px; padding:10px 8px; text-align:center;
-    font-size:13.5px; transition:all .25s; opacity:.55;
-  }
-  .zone-chip.active { background:#e8590c; color:#fff; opacity:1; transform:scale(1.04); }
-  .zone-chip.done { background:#d3f4e2; color:#1d7a4c; opacity:1; }
+
+  /* Поле рта: 4 зоны с налётом/пеной/искорками */
+  .mouth-zone { position:absolute; pointer-events:none; }
+  .mouth-zone .mz-plaque { position:absolute; width:24%; }
+  .mouth-zone .mz-foam { position:absolute; width:40%; }
+  .mouth-zone .mz-sparkle { position:absolute; width:22%; opacity:0; transition:opacity .4s; }
+  .mouth-zone.clean .mz-plaque, .mouth-zone.clean .mz-foam { opacity:0; transition:opacity .45s; }
+  .mouth-zone.clean .mz-sparkle { opacity:1; animation:sparklePop 1s ease-out infinite; }
 
   .controls { display:flex; flex-direction:column; gap:10px; }
   .big-btn {
@@ -558,28 +564,9 @@
   <!-- ================= ЧИСТКА ================= -->
   <main id="screen-brush">
     <section class="card">
-      <div class="stage" id="stage">
-        <svg class="ring" viewBox="0 0 200 200">
-          <circle cx="100" cy="100" r="92" fill="none" stroke="#f3e8de" stroke-width="12"/>
-          <circle id="ringFg" cx="100" cy="100" r="92" fill="none" stroke="#e8590c" stroke-width="12"
-                  stroke-linecap="round" stroke-dasharray="578" stroke-dashoffset="578"
-                  transform="rotate(-90 100 100)"/>
-        </svg>
-        <div id="bubbles"></div>
-        <div class="char-wrap" id="charWrap">
-          <img id="brushAvatar" src="zubovey-web.png" alt="Зубовей чистит зубки" draggable="false">
-        </div>
-      </div>
+      <div class="home-avatar"><img id="homeAvatar" src="zubovey-web.png" alt="Зубовей" draggable="false"></div>
 
       <div class="timer" id="timerText">2:00</div>
-      <div class="zone-label" id="zoneLabel">Нажми «Начать чистку»! 🪥</div>
-
-      <div class="zones" id="zones">
-        <div class="zone-chip" id="z0">↖️ Верх слева</div>
-        <div class="zone-chip" id="z1">↗️ Верх справа</div>
-        <div class="zone-chip" id="z2">↘️ Низ справа</div>
-        <div class="zone-chip" id="z3">↙️ Низ слева</div>
-      </div>
 
       <div class="controls">
         <button id="startBtn" class="big-btn" type="button">🪥 Начать чистку</button>
@@ -587,8 +574,30 @@
         <button id="resumeBtn" class="big-btn hidden" type="button">▶️ Продолжить</button>
         <button id="stopBtn" class="ghost-btn hidden" type="button">Закончить раньше</button>
       </div>
-      <p class="hint">2 минуты под мелодию — сколько советует Зубовей 🙂</p>
     </section>
+
+    <div id="mouthGame" class="modal hidden">
+      <div style="position:absolute; inset:0; background:rgba(30,40,80,.55);"></div>
+      <div style="position:absolute; inset:0; display:flex; align-items:center; justify-content:center; padding:10px;">
+        <div style="position:relative; width:100%; max-width:420px; background:#fff; border-radius:24px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,.35);">
+          <div style="position:relative;">
+            <img src="mouth.jpg" alt="" draggable="false" style="display:block; width:100%; pointer-events:none;">
+            <!-- 4 зоны: налёт / пена / искорки -->
+            <div id="mz0" class="mouth-zone"></div>
+            <div id="mz1" class="mouth-zone"></div>
+            <div id="mz2" class="mouth-zone"></div>
+            <div id="mz3" class="mouth-zone"></div>
+          </div>
+          <div style="position:absolute; top:8px; left:10px; right:10px; display:flex; justify-content:space-between; align-items:center;">
+            <span id="mZoneLabel" style="background:rgba(255,255,255,.92); border-radius:14px; padding:6px 12px; font-weight:bold; color:#2b3a67; font-size:14px;">Чистим…</span>
+            <button id="mClose" type="button" style="border:none; background:rgba(255,255,255,.92); border-radius:12px; padding:6px 10px; font-weight:bold; color:#e8590c;">✕</button>
+          </div>
+          <div style="position:absolute; left:0; right:0; bottom:8px; display:flex; justify-content:center;">
+            <span id="mTimer" style="background:rgba(255,255,255,.92); border-radius:14px; padding:6px 14px; font-weight:bold; color:#e8590c; font-size:16px; font-variant-numeric:tabular-nums;">2:00</span>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <div class="stats-row" id="cabinetStats">
       <div class="card exchange" id="starsExchange" title="Обменять звёздочки на храбрики">
@@ -909,7 +918,7 @@ var state = load();
 
 function $(id) { return document.getElementById(id); }
 
-var timerText, zoneLabel, charWrap, ringFg, startBtn, pauseBtn, resumeBtn, stopBtn, soundBtn, modal;
+var timerText, startBtn, pauseBtn, resumeBtn, stopBtn, soundBtn, modal;
 
 /* ---------- Дата-помощники ---------- */
 function keyOf(d) {
@@ -1064,18 +1073,18 @@ function setBubbleState(sector, stateName) {
 var interval = null, startedAt = 0, elapsed = 0, running = false, zoneIdx = -1, wakeLock = null;
 
 function fmt(s) { return Math.floor(s/60) + ':' + String(s%60).padStart(2,'0'); }
-function updateRing() {
-  var C = 578;
-  ringFg.style.strokeDashoffset = String(C * (1 - Math.min(1, elapsed / TOTAL)));
-}
+function updateRing() { /* кольцо перенесено в модалку рта */ }
 function setZone(idx) {
   zoneIdx = idx;
-  charWrap.className = 'char-wrap z' + idx;
   for (var i = 0; i < 4; i++) {
-    $('z'+i).className = 'zone-chip' + (i<idx?' done':i===idx?' active':'');
     setBubbleState(i, i < idx ? 'done' : i === idx ? 'active' : '');
+    if (i < idx) mzClean(i);
   }
-  zoneLabel.textContent = 'Чистим: ' + ZONE_NAMES[idx] + ' ' + ['↖️','↗️','↘️','↙️'][idx];
+  /* Рот: активная зона — пена, предыдущие — чисто */
+  for (var j = 0; j < 4; j++) mzSetFoam(j, j === idx);
+  mzShowAvatar(idx);
+  var lab = $('mZoneLabel');
+  if (lab) lab.textContent = 'Чистим: ' + MZ_NAMES[idx] + ' ' + ['↖️','↗️','↘️','↙️'][idx];
 }
 function keepAwake() {
   if ('wakeLock' in navigator && navigator.wakeLock.request) {
@@ -1097,6 +1106,7 @@ function tick() {
   }
   updateRing();
   timerText.textContent = fmt(Math.max(0, TOTAL - elapsed));
+  $('mTimer').textContent = fmt(Math.max(0, TOTAL - elapsed));
   if (elapsed >= TOTAL) finish();
 }
 /* Фиксация: зубики завершённой зоны пружинисто «защёлкиваются» в зелёный */
@@ -1119,10 +1129,188 @@ function fixZoneBubbles(sector) {
   if (s) s.style.opacity = '0';
 }
 
+/* ---------- Поле рта: налёт → пена → искорки ---------- */
+var MZ = [ /* bbox ТОЛЬКО зубов, в % поля рта: [x0,y0,x1,y1] */
+  [4.0, 5.1, 45.5, 26.8],    /* 0 верх-лево  */
+  [54.2, 5.1, 95.9, 26.7],   /* 1 верх-право */
+  [54.1, 56.6, 96.4, 83.1],  /* 2 низ-право  */
+  [3.4, 56.5, 45.6, 83.1]    /* 3 низ-лево   */
+];
+var MZ_NAMES = ['верх слева', 'верх справа', 'низ справа', 'низ слева'];
+/* Центры всех зубов (по анализу картинки) */
+var MZ_TEETH = [[42.0, 11.5], [57.8, 11.5], [27.7, 12.6], [72.1, 12.6], [15.7, 15.8], [84.1, 15.8], [9.2, 21.7], [90.6, 21.7], [6.0, 27.9], [93.7, 28.0], [93.5, 75.3], [6.2, 75.4], [10.4, 81.3], [89.5, 81.3], [19.6, 85.9], [80.2, 85.9], [31.9, 87.7], [67.9, 87.7], [43.9, 88.6], [56.0, 88.6]];
+
+/* Маска красных зон (схема пользователя), сетка 63x112 ячеек поля рта */
+var CGM_RED = ["000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000001000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000100000000000000000000000000", "000000000000000000000000111110000011111000000000000000000000000", "000000000000000001000001111111000111101100000100000000000000000", "000000000000000111100001111111000111111100001111000000000000000", "000000000000000111110011111111001111111110011001000000000000000", "000000000000000111111011111111001111111110111111100000000000000", "000000001110001111111011111111001111111110111111100000100000000", "000000011111001111111111111111101111111110111111100111000000000", "000000011111101111111111011111101111111110111111101111110000000", "000000011111101111111111111111101111111110111111101111110000000", "000000111111101111100111111111000011110000111111111111110000000", "000000111111111100001000000000000000000000110000111111111000000", "000110111111101110100000000000000000000000000000110111111011000", "001111111111100000000000000000000000000000000000011111111111100", "001111011111100000000000000000000000000000000000011111110111100", "001111111111000000000000000000000000000000000000000111111111100", "001111101111000000000000000000000000000000000000000111101110100", "001111110110000000000000000000000000000000000000000011011111100", "001111111110000000000000000000000000000000000000000001111111100", "001111111110000000000000000000000000000000000000000011111111111", "011111101110000000000000000000000000000000000000000011111111111", "010111111110000000000000000000000000000000000000000001001111011", "111010110000000000000000000000000000000000000000000001111110111", "111111100000000000000000000000000000000000000000000000001111111", "111111111000000000000000000000000000000000000000000000111111111", "111111111000000000000000000000000000000000000000000000111111111", "111101110000000000000000000000000000000000000000000000111101111", "111101110000000000000000000000000000000000000000000000011111111", "111111110000000000000000000000000000000000000000000000001111111", "101101100000000000000000000000000000000000000000000000001110000", "111111000000000000000000000000000000000000000000000000001111111", "110111000000000000000000000000000000000000000000000000001111111", "000111000000000000000000000000000000000000000000000000000111110", "000110000000000000000000000000000000000000000000000000000100000", "000110000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "111110000000000000000000000000000000000000000000000000000011111", "011111000000000000000000000000000000000000000000000000000111111", "001111000000000000000000000000000000000000000000000000000111111", "011110100000000000000000000000000000000000000000000000001111111", "011111100000000000000000000000000000000000000000000000001111111", "011111000000000000000000000000000000000000000000000000001111110", "111111110000000000000000000000000000000000000000000000011111011", "111111111000000000000000000000000000000000000000000000111111111", "111111111000000000000000000000000000000000000000000000111011111", "111111111000000000000000000000000000000000000000000001111111110", "111111111000000000000000000000000000000000000000000001111111101", "111100101100000000000000000000000000000000000000000011101101111", "111011110110000000000000000000000000000000000000000111111110110", "111111110110000000000000000000000000000000000000001110111111110", "011111111110100000000000000000000000000000000000001111111111000", "000111111101110000000000000000000000000000000000001101111111000", "000111111011111000000000000000000000000000000000111110111111000", "000111111111111100000000000000000000000000000001111111111111000", "000111111111111100000000000000000000000000011001111111011111000", "000111111111111101111110000000000000000011111101111111011111000", "000000001111111101111110111111101111111111111101111111111111000", "000011100111111101111111111111101111111111111101111111001110000", "000000000111111111111111111111101111111111111111111011000000000", "000000000111111111111111111111101111111111111111011111000000000", "000000000111111101111111111111101111111111111101111110000000000", "000000000111111001111110011111101111110011111100101110000000000", "000000000000000000111010011111101111110011111000011100000000000", "000000000000000000111100011111000111110001110000000000000000000", "000000000000000000011000001110000111100000110000000000000000000", "000000000000000000000000000000000010000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000", "000000000000000000000000000000000000000000000000000000000000000"]; /* пересечение схемы и ЗУБОВ */
+var CGM_GW = 63, CGM_GH = 112;
+function cgRedPoints(zone) {
+  /* Все красные ячейки, попадающие в bbox зоны, в случайном порядке */
+  var z = MZ[zone];
+  var out = [];
+  for (var gy = 0; gy < CGM_GH; gy++) {
+    var row = CGM_RED[gy];
+    for (var gx = 0; gx < CGM_GW; gx++) {
+      if (row.charAt(gx) !== '1') continue;
+      var cx = (gx + 0.5) / CGM_GW * 100;
+      var cy = (gy + 0.5) / CGM_GH * 100;
+      if (cx < z[0]-1 || cx > z[2]+1 || cy < z[1]-1 || cy > z[3]+1) continue;
+      out.push([cx, cy]);
+    }
+  }
+  /* Перемешать */
+  for (var i = out.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = out[i]; out[i] = out[j]; out[j] = t;
+  }
+  return out;
+}
+var mzBuilt = false;
+function buildMouthZones() {
+  if (mzBuilt) return;
+  MZ.forEach(function(z, i) {
+    var el = $('mz' + i);
+    el.style.left = z[0] + '%'; el.style.top = z[1] + '%';
+    el.style.width = (z[2]-z[0]) + '%'; el.style.height = (z[3]-z[1]) + '%';
+    var html = '';
+    /* Центры всех зубов (21), фильтр по зоне: зуб принадлежит зоне, если центр в её bbox */
+    var zoneTeeth = [];
+    for (var t = 0; t < MZ_TEETH.length; t++) {
+      var tp = MZ_TEETH[t];
+      var upper = tp[1] < 50;
+      var left = tp[0] < 50;
+      /* i: 0 верх-лево, 1 верх-право, 2 низ-право, 3 низ-лево */
+      if (i === 0 && upper && left) zoneTeeth.push(tp);
+      else if (i === 1 && upper && !left) zoneTeeth.push(tp);
+      else if (i === 2 && !upper && !left) zoneTeeth.push(tp);
+      else if (i === 3 && !upper && left) zoneTeeth.push(tp);
+    }
+    /* Смещение в пределах зуба; верхние ниже центра, плюс общий сдвиг вниз */
+    function toothPt(tp) {
+      var dy = (tp[1] < 50 ? 2.2 : 0) + 14;
+      return [tp[0] + (Math.random()*6 - 3), tp[1] + dy + (Math.random()*3 - 1.5)];
+    }
+    function shuffled(arr) {
+      var a = arr.slice();
+      for (var i = a.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tt = a[i]; a[i] = a[j]; a[j] = tt;
+      }
+      return a;
+    }
+    /* НАЛЁТ: клякса НА КАЖДОМ зубе; мин. зазор между кляксами = 45px поля (расталкивание) */
+    var fld = el.parentElement;
+    var fw = (fld && fld.getBoundingClientRect ? fld.getBoundingClientRect().width : 400) / 100;
+    var fh = (fld && fld.getBoundingClientRect ? fld.getBoundingClientRect().height : 700) / 100;
+    var placedPx = [];
+    for (var k = 0; k < zoneTeeth.length; k++) {
+      var tp = zoneTeeth[k];
+      var gapMin = 30 + Math.floor(Math.random() * 4) * 10;   /* 30..60 px для этой кляксы */
+      var tpShift = tp[1] < 50 ? 20 : 14;                     /* верхние кляксы ниже */
+      var pt = null;
+      for (var it = 0; it < 30; it++) {
+        var jx = 1.3 + it * 0.5;
+        var jy = 1.0 + it * 0.35;
+        var cand = [tp[0] + (Math.random()*2*jx - jx), tp[1] + tpShift + (Math.random()*2*jy - jy)];
+        var cx = cand[0]*fw, cy = cand[1]*fh;
+        var ok = true;
+        for (var q = 0; q < placedPx.length; q++) {
+          var ddx = cx-placedPx[q][0], ddy = cy-placedPx[q][1];
+          if (ddx*ddx + ddy*ddy < gapMin*gapMin) { ok = false; break; }
+        }
+        if (ok) { pt = cand; break; }
+        pt = cand;
+      }
+      placedPx.push([pt[0]*fw, pt[1]*fh]);
+      var sc = 0.42 + Math.random() * 0.3;
+      var br = 0.8 + Math.random() * 0.55;
+      var sa = 0.7 + Math.random() * 0.7;
+      html += '<img class="mz-plaque" src="fx-plaque.png" style="left:' + pt[0] + '%; top:' + pt[1] + '%; transform:translate(-50%,-50%) scale(' + sc + ') rotate(' + (Math.random()*60-30) + 'deg); filter:brightness(' + br.toFixed(2) + ') saturate(' + sa.toFixed(2) + ');">';
+    }
+    /* ПЕНА: на 6 случайных зубах; размер и яркость варьируются */
+    var foamTeeth = shuffled(zoneTeeth).slice(0, Math.min(6, zoneTeeth.length));
+    for (var k2 = 0; k2 < foamTeeth.length; k2++) {
+      var p2 = toothPt(foamTeeth[k2]);
+      var fsc = 0.85 + Math.random() * 0.7;
+      html += '<img class="mz-foam" src="fx-foam.png" style="left:' + p2[0] + '%; top:' + p2[1] + '%; transform:translate(-50%,-50%) scale(' + fsc.toFixed(2) + '); opacity:0;">';
+    }
+    /* ИСКОРКИ: на 7 случайных зубах (могут совпадать с пеной — после чистки всё равно красиво) */
+    var sparkTeeth = shuffled(zoneTeeth).slice(0, Math.min(7, zoneTeeth.length));
+    for (var k3 = 0; k3 < sparkTeeth.length; k3++) {
+      var p3 = toothPt(sparkTeeth[k3]);
+      var ss = 0.5 + Math.random() * 1.0;
+      html += '<img class="mz-sparkle" src="fx-sparkle.png" style="left:' + p3[0] + '%; top:' + p3[1] + '%; width:' + (11+Math.random()*13) + '%; transform:translate(-50%,-50%) scale(' + ss + ');">';
+    }
+    el.innerHTML = html;
+    el.className = 'mouth-zone';
+  });
+  mzBuilt = true;
+}
+function mzSetFoam(i, on) {
+  var el = $('mz' + i); if (!el) return;
+  el.querySelectorAll('.mz-foam').forEach(function(f, k) {
+    f.style.transition = 'opacity .3s ' + (k*0.12) + 's';
+    f.style.opacity = on ? (0.82 + Math.random()*0.18) : '0';
+  });
+}
+function mzClean(i) {
+  var el = $('mz' + i); if (!el) return;
+  el.classList.add('clean');
+  if (navigator.vibrate) navigator.vibrate(40);
+}
+function mzReset() {
+  MZ.forEach(function(_, i) {
+    var el = $('mz' + i); if (!el) return;
+    el.classList.remove('clean');
+    el.querySelectorAll('.mz-foam').forEach(function(f) { f.style.opacity = '0'; });
+  });
+}
+/* Перемещение и кадр Зубовея в модалке рта */
+var mzAvatar = null;
+function mzShowAvatar(i) {
+  var modal = $('mouthGame');
+  if (!mzAvatar) {
+    mzAvatar = document.createElement('img');
+    mzAvatar.draggable = false;
+    mzAvatar.style.cssText = 'position:absolute; width:40%; left:19%; bottom:2%; pointer-events:none; transition:left .8s ease-in-out, bottom .8s ease-in-out, transform .25s;';
+    modal.querySelector('div > div > div').appendChild(mzAvatar);
+  }
+  mzAvatar.style.display = 'block';
+  /* Зубовей стоит У ЗОНЫ чистки: верх-лево → слева сверху, и т.д. */
+  var cx = (i === 0 || i === 3) ? 19 : (i === 1 ? 56 : 46);
+  var bot = i < 2 ? 52 : 7;
+  mzAvatar.style.left = cx + '%';
+  mzAvatar.style.bottom = bot + '%';
+  mzAvatar.style.width = '40%';
+  mzAvatar.src = '' + (i < 2 ? 'zub-1.png' : 'zub-3.png');
+}
+var mzAnimT = 0;
+function mzAnimate(ts) {
+  if (!mouthRunning) return;
+  if (ts - mzAnimT > 340 && mzAvatar) {
+    mzAnimT = ts;
+    var i = Math.min(3, Math.floor(elapsed / ZONE));
+    /* 2 кадра: вверх-низ кадры для нижних зон (zub-3/zub-4), вперёд-назад для верхних (zub-1/zub-2) */
+    var frames = i < 2 ? ['zub-1.png','zub-2.png'] : ['zub-3.png','zub-4.png'];
+    mzAvatar.src = '' + frames[(mzFrame = !mzFrame) ? 1 : 0];
+    var dx = i < 2 ? (mzFrame ? 5 : -5) : 0;      /* вперёд-назад: по горизонтали */
+    var dy = i < 2 ? 0 : (mzFrame ? 5 : -5);      /* вверх-вниз: по вертикали */
+    mzAvatar.style.transform = 'translate(' + dx + 'px,' + dy + 'px)';
+  }
+  requestAnimationFrame(mzAnimate);
+}
+var mouthRunning = false, mzFrame = false;
+
 function startBrushing() {
   if (running) return;
   audioInit();
   keepAwake();
+  buildMouthZones(); mzReset();
+  /* Открыть модалку рта */
+  var mg = $('mouthGame');
+  mg.classList.remove('hidden');
+  mouthRunning = true;
+  mzShowAvatar(0);
+  requestAnimationFrame(mzAnimate);
   elapsed = 0; zoneIdx = -1; running = true; startedAt = Date.now();
   setZone(0); updateRing();
   document.body.classList.add('brushing');
@@ -1134,7 +1322,6 @@ function startBrushing() {
 function pauseBrushing() {
   running = false; clearInterval(interval); stopMelody();
   pauseBtn.classList.add('hidden'); resumeBtn.classList.remove('hidden');
-  zoneLabel.textContent = 'Пауза… Зубовей ждёт 🙂';
   document.body.classList.remove('brushing');
   document.body.classList.add('paused'); /* анимации зубиков замирают */
 }
@@ -1146,6 +1333,11 @@ function resumeBrushing() {
   startMelody();
   interval = setInterval(tick, 200);
 }
+function stopForce() {
+  clearInterval(interval); stopMelody(); running = false; mouthRunning = false;
+  resetBrushUI(); sadTune();
+  showModal('🥺', 'Зубовей грустит…', 'Чистка не закончена. В следующий раз всё получится!');
+}
 function stopBrushing() {
   if (!confirm('Закончить раньше? Дедушка Кариес так рад… 🧙‍♂️')) return;
   clearInterval(interval); stopMelody(); running = false; resetBrushUI(); sadTune();
@@ -1155,13 +1347,15 @@ function stopBrushing() {
 function resetBrushUI() {
   document.body.classList.remove('brushing');
   document.body.classList.remove('paused');
-  charWrap.className = 'char-wrap';
   startBtn.classList.remove('hidden'); pauseBtn.classList.add('hidden');
   resumeBtn.classList.add('hidden'); stopBtn.classList.add('hidden');
   timerText.textContent = '2:00';
-  zoneLabel.textContent = 'Нажми «Начать чистку»! 🪥';
+  $('mTimer').textContent = '2:00';
   updateRing();
-  for (var i = 0; i < 4; i++) { $('z'+i).className = 'zone-chip'; setBubbleState(i, ''); }
+  for (var i = 0; i < 4; i++) { setBubbleState(i, ''); }
+  var mg = $('mouthGame'); if (mg) mg.classList.add('hidden');
+  mouthRunning = false;
+  if (mzAvatar) mzAvatar.style.display = 'none';
   releaseAwake();
 }
 function finish() {
@@ -1331,31 +1525,31 @@ function renderStations() {
    Тапки спрятаны (id 31..34 не показываются). */
 var SHOP = {
   outfits: { title:'Одежда', items:[
-    { id:11, name:'Лесной хранитель',      price:0,  full:'shop2/outfit5-full.png',  top:'shop2/outfit5-top.png',  pants:'shop2/outfit5-pants.png' },
-    { id:12, name:'Праздничный',           price:60, full:'shop2/outfit6-full.png',  top:'shop2/outfit6-top.png',  pants:'shop2/outfit6-pants.png' },
-    { id:13, name:'Весенний цветок',       price:70, full:'shop2/outfit7-full.png',  top:'shop2/outfit7-top.png',  pants:'shop2/outfit7-pants.png' },
-    { id:14, name:'Зубной мастер',         price:80, full:'shop2/outfit8-full.png',  top:'shop2/outfit8-top.png',  pants:'shop2/outfit8-pants.png' },
-    { id:15, name:'Маленький волшебник',   price:90, full:'shop2/outfit9-full.png',  top:'shop2/outfit9-top.png',  pants:'shop2/outfit9-pants.png' }
+    { id:11, name:'Лесной хранитель',      price:0,  full:'outfit5-full.png',  top:'outfit5-top.png',  pants:'outfit5-pants.png' },
+    { id:12, name:'Праздничный',           price:60, full:'outfit6-full.png',  top:'outfit6-top.png',  pants:'outfit6-pants.png' },
+    { id:13, name:'Весенний цветок',       price:70, full:'outfit7-full.png',  top:'outfit7-top.png',  pants:'outfit7-pants.png' },
+    { id:14, name:'Зубной мастер',         price:80, full:'outfit8-full.png',  top:'outfit8-top.png',  pants:'outfit8-pants.png' },
+    { id:15, name:'Маленький волшебник',   price:90, full:'outfit9-full.png',  top:'outfit9-top.png',  pants:'outfit9-pants.png' }
   ]},
   brushes: { title:'Щётки', items:[
-    { id:51, name:'Ягодная',        price:0,  img:'shop2/brush-berry.png' },
-    { id:52, name:'Звёздная',       price:12, img:'shop2/brush-star.png' },
-    { id:53, name:'Золотая награда',price:50, img:'shop2/brush-gold.png' },
-    { id:54, name:'Лесная',         price:8,  img:'shop2/brush-forest.png' },
-    { id:55, name:'Мятная',         price:16, img:'shop2/brush-mint.png' },
-    { id:56, name:'Народная',       price:40, img:'shop2/brush-narod.png' },
-    { id:57, name:'Облачко',        price:24, img:'shop2/brush-cloud.png' },
-    { id:58, name:'Радужная',       price:35, img:'shop2/brush-rainbow.png' },
-    { id:59, name:'Снежинка',       price:32, img:'shop2/brush-snow.png' },
-    { id:60, name:'Солнечная',      price:20, img:'shop2/brush-sun.png' }
+    { id:51, name:'Ягодная',        price:0,  img:'brush-berry.png' },
+    { id:52, name:'Звёздная',       price:12, img:'brush-star.png' },
+    { id:53, name:'Золотая награда',price:50, img:'brush-gold.png' },
+    { id:54, name:'Лесная',         price:8,  img:'brush-forest.png' },
+    { id:55, name:'Мятная',         price:16, img:'brush-mint.png' },
+    { id:56, name:'Народная',       price:40, img:'brush-narod.png' },
+    { id:57, name:'Облачко',        price:24, img:'brush-cloud.png' },
+    { id:58, name:'Радужная',       price:35, img:'brush-rainbow.png' },
+    { id:59, name:'Снежинка',       price:32, img:'brush-snow.png' },
+    { id:60, name:'Солнечная',      price:20, img:'brush-sun.png' }
   ]},
   acc: { title:'Аксессуары', items:[
-    { id:71, name:'Бусы из зубиков',      price:20, img:'shop2/acc-beads.png' },
-    { id:72, name:'Звёздный колокольчик', price:25, img:'shop/acc-36.png' },
-    { id:73, name:'Мешочек чистюли',      price:30, img:'shop/acc-37.png' },
-    { id:74, name:'Корона улыбки',        price:80, img:'shop/acc-38.png' },
-    { id:75, name:'Шарфик свежести',      price:15, img:'shop/acc-39.png' },
-    { id:76, name:'Значок героя',         price:45, img:'shop/acc-40.png' }
+    { id:71, name:'Бусы из зубиков',      price:20, img:'acc-beads.png' },
+    { id:72, name:'Звёздный колокольчик', price:25, img:'acc-36.png' },
+    { id:73, name:'Мешочек чистюли',      price:30, img:'acc-37.png' },
+    { id:74, name:'Корона улыбки',        price:80, img:'acc-38.png' },
+    { id:75, name:'Шарфик свежести',      price:15, img:'acc-39.png' },
+    { id:76, name:'Значок героя',         price:45, img:'acc-40.png' }
   ]}
 };
 var SHOP_CATS = ['outfits','brushes','acc'];
@@ -1765,6 +1959,13 @@ function renderAvatar() {
   var img = $('avatarImg'); if (!img) return;
   img.src = src;
   img.style.imageRendering = 'auto';
+  /* Аватарка над таймером — выбранный образ крупным планом (как аватарка в соцсетях) */
+  var ha = $('homeAvatar');
+  if (ha) {
+    ha.src = src;
+    ha.style.objectFit = 'cover';
+    ha.style.objectPosition = '50% 12%';   /* чуть выше центра — видно лицо */
+  }
   var hz = $('headerZub');
   if (hz) hz.src = src;
   var ba = $('brushAvatar');
@@ -2494,12 +2695,13 @@ function closeModalSafe() {
 }
 
 function init() {
-  timerText = $('timerText'); zoneLabel = $('zoneLabel'); charWrap = $('charWrap');
-  ringFg = $('ringFg'); startBtn = $('startBtn'); pauseBtn = $('pauseBtn');
+  timerText = $('timerText');
+  startBtn = $('startBtn'); pauseBtn = $('pauseBtn');
   resumeBtn = $('resumeBtn'); stopBtn = $('stopBtn'); soundBtn = $('soundBtn');
   modal = $('modal');
 
   bindTap(startBtn, startBrushing);
+  bindTap($('mClose'), function() { if (running) { stopForce(); } else { $('mouthGame').classList.add('hidden'); mouthRunning = false; } });
   bindTap(pauseBtn, pauseBrushing);
   bindTap(resumeBtn, resumeBrushing);
   bindTap(stopBtn, stopBrushing);
@@ -2523,7 +2725,6 @@ function init() {
   bindTabs();
 
   soundBtn.textContent = state.sound ? '🔊' : '🔇';
-  buildBubbles();
   renderStats(); renderCalendar(); renderChest(); renderTeeth(); updateRing();
   renderShop(); renderSockStats(); renderInv();
   preloadShopImages(renderAvatar);  /* спрайт соберётся, когда догреется кэш картинок */
@@ -2550,7 +2751,7 @@ var CG_SLOTS = [
 ];
 var CG = {
   running:false, raf:0, score:0, lives:3, teeth:[], lastT:0,
-  rung:6, targetRung:6, moveT:0, spawnT:0, spawnEvery:2300, audioCtx:null, melodyT:0
+  rung:6, targetRung:6, moveT:0, spawnT:0, spawnEvery:2300, audioCtx:null, melodyT:0, muted:false
 };
 /* ------- Мелодия (лёгкая, «Электроника»-вайб) ------- */
 var CG_MELODY = [
@@ -2559,7 +2760,7 @@ var CG_MELODY = [
 ];
 function cgNote(freq, dur, when, vol) {
   var c = CG.audioCtx;
-  if (!c) return;
+  if (!c || CG.muted) return;
   var o = c.createOscillator(), g = c.createGain();
   o.type = 'square';
   o.frequency.value = freq;
@@ -2652,7 +2853,7 @@ function cgStart() {
   $('catchLives').textContent = '❤️❤️❤️';
   $('catchOverlay').style.display = 'none';
   cgUpdateMouse();
-  if (CG.audioCtx && CG.audioCtx.state === 'suspended') CG.audioCtx.resume();
+  if (CG.audioCtx && CG.audioCtx.state === 'suspended' && !CG.paused && !CG.muted) CG.audioCtx.resume();
   CG.lastT = performance.now();
   CG.melodyT = CG.lastT / 1000;
   CG.raf = requestAnimationFrame(cgLoop);
@@ -2870,7 +3071,21 @@ function cgOver() {
       CG.lastT = performance.now();
     }
   });
+  var muteBtn = document.createElement('button');
+  muteBtn.id = 'catchMute';
+  muteBtn.type = 'button';
+  muteBtn.textContent = '🔊';
+  muteBtn.style.cssText = 'position:absolute; top:44px; left:64px; border:none; border-radius:12px; padding:6px 10px; font-size:15px; background:rgba(255,255,255,.92); color:#2b3a67; box-shadow:0 2px 8px rgba(0,0,0,.12);';
+  muteBtn.addEventListener('click', function() {
+    CG.muted = !CG.muted;
+    muteBtn.textContent = CG.muted ? '🔇' : '🔊';
+    if (CG.audioCtx) {
+      if (CG.muted) CG.audioCtx.suspend();
+      else if (!CG.paused) CG.audioCtx.resume();
+    }
+  });
   field.appendChild(pauseBtn);
+  field.appendChild(muteBtn);
   field.appendChild(leftCol); field.appendChild(rightCol);
   bindTap($('catchOpen'), cgOpen);
   bindTap($('catchClose'), cgClose);
